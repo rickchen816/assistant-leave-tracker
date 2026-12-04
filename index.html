@@ -137,21 +137,23 @@ function annual(a){const h=pd(a.hire),t=today();if(!h)return null;const m=months
  return {m,s,e,law,total,used,left:total-used}}
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
-const S={clinics:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
+const S={clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
 let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
 function apply(all){S.clinics=all.clinics||[];
  S.staff=(all.staff||[]).map(a=>({...a,over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));
  S.leaves=(all.leaves||[]).map(l=>({...l,start:pd(l.start),end:pd(l.end)||pd(l.start)})).filter(l=>l.start);
- S.err=null;S.synced=new Date()}
+ S.err=null;S.synced=new Date();store.set('leaveData',JSON.stringify(all));store.set('leaveAt',String(Date.now()))}
 async function api(action,data){
  if(!API.startsWith('https://'))throw new Error('尚未設定後端網址');
  let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,data,pass:PASS})})}catch(_){throw new Error('連不上 Google，請檢查網路後再試。')}
  let j;try{j=await r.json()}catch(_){throw new Error('後端回應異常，請稍後再試。')}
- if(!j.ok){if(j.error==='bad_pass'){PASS='';store.set('leavePass','');render();throw new Error('通行碼不正確')}throw new Error(j.error||'發生錯誤')}
+ if(!j.ok){if(j.error==='bad_pass'){PASS='';store.set('leavePass','');store.set('leaveData','');render();throw new Error('通行碼不正確')}throw new Error(j.error||'發生錯誤')}
  if(j.all)apply(j.all);return j}
-async function load(){if(!PASS)return render();S.busy=true;setStatus('同步中…');
+function warm(){if(API.startsWith('https://'))fetch(API,{mode:'no-cors'}).catch(()=>{})}
+function fromCache(){try{const d=JSON.parse(store.get('leaveData')||'null');if(!d)return false;apply(d);S.synced=new Date(+store.get('leaveAt')||Date.now());return true}catch(_){return false}}
+async function load(){if(!PASS)return render();const had=S.staff.length||S.clinics.length;S.busy=true;setStatus(had?'更新中…':'同步中…');if(had)render();
  try{await api('list')}catch(e){S.err=errText(e)}
  S.busy=false;setStatus();render()}
 function setStatus(t){$('#status').textContent=t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):'');$('#logout').hidden=!PASS}
@@ -283,7 +285,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.delstaff&&!S.busy)armDelete(t,()=>delStaff(t.dataset.delstaff));
  else if(t.dataset.ov&&!S.busy){const i=document.querySelector(`[data-ovin="${CSS.escape(t.dataset.ov)}"]`);setOver(t.dataset.ov,i?i.value.trim():'')}
  else if(t.id==='refresh')load();
- else if(t.id==='logout'){PASS='';store.set('leavePass','');S.staff=[];S.leaves=[];S.clinics=[];setStatus();render()}});
+ else if(t.id==='logout'){PASS='';store.set('leavePass','');store.set('leaveData','');warm();S.staff=[];S.leaves=[];S.clinics=[];setStatus();render()}});
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
  if(id==='yearSel'){S.year=+v;render();return}
@@ -295,8 +297,9 @@ document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;S.sf=S.sf||{};
  if(id==='fw')S.form.why=v;else if(id==='cn')S.cn=v;else if(id==='sn')S.sf.name=v;else if(id==='sh')S.sf.hire=v;else if(id==='so')S.sf.over=v;else if(id==='fd'){S.form.days=v;S.form.auto=false}});
 document.addEventListener('submit',e=>{e.preventDefault();if(S.busy)return;if(e.target.id==='leaveForm')addLeave();else if(e.target.id==='clinicForm')addClinic();
- else if(e.target.id==='loginForm'){PASS=$('#pw').value.trim();store.set('leavePass',PASS);load()}else if(e.target.id==='staffForm')addStaff()});
+ else if(e.target.id==='loginForm'){const b=e.target.querySelector('button');b.disabled=true;b.textContent='驗證中…';PASS=$('#pw').value.trim();store.set('leavePass',PASS);load()}else if(e.target.id==='staffForm')addStaff()});
 
+if(PASS)fromCache();else warm();
 render();load();
 }
 </script>

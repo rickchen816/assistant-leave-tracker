@@ -16,6 +16,7 @@ function doPost(e) {
   let req = {};
   try { req = JSON.parse(e.postData.contents || '{}'); } catch (err) { return out_({ ok: false, error: '資料格式錯誤' }); }
   if (String(req.pass || '') !== String(PASSCODE)) return out_({ ok: false, error: 'bad_pass' });
+  if (req.action === 'list') return out_({ ok: true, all: listAll_() });
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
