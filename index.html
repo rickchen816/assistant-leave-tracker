@@ -57,6 +57,16 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;bor
 textarea{min-height:70px}
 .dsel{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:6px}.dsel select{padding:8px 6px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three label{font-size:13px}
+.cal{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--card)}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.calh .btn{min-width:44px;font-size:20px}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.calw span{font-size:12px;color:var(--mute);padding:4px 0}
+.calg{touch-action:none;user-select:none;-webkit-user-select:none;row-gap:4px}
+.calg button{font:inherit;font-size:15px;height:42px;border:0;background:none;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.calg .out{color:var(--mute);opacity:.45}.calg .we{color:var(--warn)}.calg .today{font-weight:900;text-decoration:underline}
+.calg .in{background:var(--soft);color:var(--brand)}.calg .s{border-radius:12px 0 0 12px}.calg .e{border-radius:0 12px 12px 0}.calg .s.e{border-radius:12px}
+.calg .s,.calg .e{background:var(--brand);color:var(--brandInk);font-weight:700}
+.calsum{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:15px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:flex;gap:6px}.seg button{flex:1}
 .chips .on,.seg .on{background:var(--brand);color:var(--brandInk)}
@@ -253,6 +263,16 @@ function checks(f){const out=[],a=S.staff.find(x=>x.id===f.aid);if(!a||!f.type)r
   const yr=(u['生理假']||0)+d;if(yr>3)out.push(`生理假全年已 ${dz(yr)}，超過 3 天的部分要併入病假計算。`)}
  if(f.half!=='全天'&&f.end&&f.end!==f.start)out.push('半天假只能選同一天。');
  return out}
+function calendar(f){const m=f.cal||f.start.slice(0,7),[y,mo]=m.split('-').map(Number),first=new Date(y,mo-1,1),start=new Date(y,mo-1,1-first.getDay());
+ const a=f.start,b=f.half==='全天'?f.end:f.start,td=ymd(today()),cells=[];
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);
+  const cls=[d.getMonth()!==mo-1?'out':'',k===td?'today':'',k>=a&&k<=b?'in':'',k===a?'s':'',k===b?'e':'',d.getDay()===0||d.getDay()===6?'we':''].join(' ');
+  cells.push(`<button type="button" class="${cls}" data-day="${k}">${d.getDate()}</button>`)}
+ const sum=a===b?a:`${a} ～ ${b}`;
+ return `<div class="cal"><div class="calh"><button type="button" class="btn ghost sm" data-cal="-1" aria-label="上個月">‹</button><b>${y} 年 ${mo} 月</b><button type="button" class="btn ghost sm" data-cal="1" aria-label="下個月">›</button></div>
+ <div class="calw"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+ <div class="calg" id="calg">${cells.join('')}</div>
+ <div class="calsum"><b id="calsum">${sum}</b><span class="hint" style="margin:0">${f.half==='全天'?'點開始日，按住拖到結束日；或先點開始、再點結束':'半天假只能選一天'}</span></div></div>`}
 function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="card empty">請先新增助理。<br><br><button class="btn" data-go="staff" type="button">去新增助理</button></div>`;
  const f=S.form;if(f.aid&&!f.clinic){const x=S.staff.find(a=>a.id===f.aid);if(x)f.clinic=cOf(x)}
  const names=clinicNames().filter(n=>S.staff.some(a=>cOf(a)===n));if(!names.includes(f.clinic))f.clinic=names[0];
@@ -264,8 +284,7 @@ function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="c
  <label for="ft">假別</label><select id="ft">${TYPES.map(x=>`<option ${x.n===f.type?'selected':''}>${esc(x.n)}</option>`).join('')}</select>
  <div class="hint">${t?esc(t.info+'・'+t.pay):''}</div>
  <label>時段</label><div class="seg">${['全天','上午','下午'].map(h=>`<button type="button" class="btn ghost ${f.half===h?'on':''}" data-half="${h}">${h==='全天'?'整天':h+'半天'}</button>`).join('')}</div>
- <div class="two"><div><label for="fs">開始日期</label><input type="date" id="fs" value="${esc(f.start)}"></div>
- <div><label for="fe">結束日期</label><input type="date" id="fe" value="${esc(f.half==='全天'?f.end:f.start)}" ${f.half!=='全天'?'disabled':''}></div></div>
+ <label>請假日期</label>${calendar(f)}
  <label for="fd">天數</label><input type="number" id="fd" inputmode="decimal" step="0.5" min="0.5" value="${esc(f.days)}">
  <div class="hint">＝ <b>${fmt((+f.days||0)*2)} 診</b>（1 天＝2 診）。自動照日期算（含假日），遇到休診日可以自己改，以 0.5 天（1 診）為單位。</div>
  <label for="fw">事由（可不填）</label><input id="fw" value="${esc(f.why||'')}" maxlength="80">
@@ -333,6 +352,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.open!=null&&!t.matches('button')){S.detail=t.dataset.open;S.month=0;render();window.scrollTo(0,0)}
  else if(t.hasAttribute('data-back')){S.detail=null;render()}
  else if(t.dataset.addfor){S.form={aid:t.dataset.addfor};go('add')}
+ else if(t.dataset.cal){const f=S.form,[y,m]=(f.cal||f.start.slice(0,7)).split('-').map(Number),d=new Date(y,m-1+(+t.dataset.cal),1);f.cal=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
  else if(t.dataset.half){S.form.half=t.dataset.half;if(t.dataset.half!=='全天')S.form.end=S.form.start;S.form.auto=true;render()}
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
  else if(t.dataset.cf!=null&&t.matches('[data-cf]')){S.cf=t.dataset.cf;render()}
@@ -342,6 +362,18 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.id==='refresh')load();
  else if(t.id==='logout'){PASS='';store.set('leavePass','');store.set('leaveData','');warm();S.staff=[];S.leaves=[];S.clinics=[];setStatus();render()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?S.open.add(d.dataset.k):S.open.delete(d.dataset.k)}},true);
+{let drag=null;
+ const dayAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest&&el.closest('#calg [data-day]')};
+ const paint=(a,b)=>{if(a>b)[a,b]=[b,a];document.querySelectorAll('#calg [data-day]').forEach(x=>{const k=x.dataset.day;x.classList.toggle('in',k>=a&&k<=b);x.classList.toggle('s',k===a);x.classList.toggle('e',k===b)});const s=$('#calsum');if(s)s.textContent=a===b?a:a+' ～ '+b};
+ document.addEventListener('pointerdown',e=>{const d=e.target.closest&&e.target.closest('#calg [data-day]');if(!d)return;e.preventDefault();
+  const f=S.form,k=d.dataset.day;
+  if(f.half!=='全天'){f.start=f.end=k;f.auto=true;f.pick=null;render();return}
+  if(f.pick==='end'&&k>=f.start){drag={a:f.start,b:k,moved:true,tap2:true};paint(f.start,k);return}
+  drag={a:k,b:k,moved:false};paint(k,k)});
+ document.addEventListener('pointermove',e=>{if(!drag)return;const d=dayAt(e);if(!d)return;const k=d.dataset.day;if(k!==drag.b){drag.b=k;drag.moved=true;paint(drag.a,k)}});
+ const end=()=>{if(!drag)return;const f=S.form;let {a,b}=drag;if(a>b)[a,b]=[b,a];f.start=a;f.end=b;f.auto=true;
+  f.pick=drag.moved||drag.tap2?null:'end';f.cal=(drag.b||a).slice(0,7);drag=null;render()};
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)}
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
  if(e.target.closest('[data-d="new"]')){S.sf=S.sf||{};S.sf.hp=dread(e.target.closest('.dsel'));return}
