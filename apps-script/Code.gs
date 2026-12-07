@@ -56,6 +56,7 @@ const ACTIONS = {
   },
   setStaff: d => {
     const r = find_(SH.staff, d.id), sh = sheet_(SH.staff);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d.hire || '')) sh.getRange(r.row, 3).setValue(d.hire);
     if ('over' in d) sh.getRange(r.row, 4).setValue(d.over === '' ? '' : Number(d.over));
     if ('clinic' in d) sh.getRange(r.row, 7).setValue(clean_(d.clinic));
     if ('grade' in d) sh.getRange(r.row, 8, 1, 3).setValues([[num_(d.grade), num_(d.labor), num_(d.health)]]);

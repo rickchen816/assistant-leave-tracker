@@ -55,6 +55,7 @@ header .btn{background:rgba(255,255,255,.18);color:inherit}
 label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)}
 textarea{min-height:70px}
+.dsel{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:6px}.dsel select{padding:8px 6px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three label{font-size:13px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:flex;gap:6px}.seg button{flex:1}
@@ -166,6 +167,14 @@ function history(a){const h=pd(a.hire),t=today();if(!h)return [];const m=months(
 const money=v=>{const n=parseFloat(String(v??'').replace(/[,$\s]/g,''));return isNaN(n)?'':n};
 const ntd=v=>v===''||v==null?'—':'$'+Number(v).toLocaleString('en-US');
 const dz=n=>fmt(n)+' 天（'+fmt(n*2)+' 診）';
+function dparts(v){const d=pd(v);return d?{y:String(d.getFullYear()),m:String(d.getMonth()+1),d:String(d.getDate())}:{y:'',m:'',d:''}}
+function dbuild(o){if(!o||!o.y||!o.m||!o.d)return '';const y=+o.y,m=+o.m,d=+o.d,x=new Date(y,m-1,d);return x.getMonth()===m-1?y+'-'+pad(m)+'-'+pad(d):'bad'}
+function dread(el){const o={};el.querySelectorAll('select[data-p]').forEach(s=>o[s.dataset.p]=s.value);return o}
+function dateSel(key,o){o=o||{};const Y=today().getFullYear(),ys=[];for(let y=Y;y>=1980;y--)ys.push(y);
+ const opt=(v,l,sel)=>`<option value="${v}" ${String(v)===String(sel)?'selected':''}>${l}</option>`;
+ return `<span class="dsel" data-d="${esc(key)}"><select data-p="y" aria-label="年">${opt('','年',o.y)}${ys.map(y=>opt(y,'民國'+(y-1911)+'年',o.y)).join('')}</select>
+ <select data-p="m" aria-label="月">${opt('','月',o.m)}${Array.from({length:12},(_,i)=>opt(i+1,(i+1)+' 月',o.m)).join('')}</select>
+ <select data-p="d" aria-label="日">${opt('','日',o.d)}${Array.from({length:31},(_,i)=>opt(i+1,(i+1)+' 日',o.d)).join('')}</select></span>`}
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -270,7 +279,7 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <form class="card" id="staffForm"><b>新增助理</b>
  <label for="sc">診所</label><select id="sc" required>${clinicOpts(f.clinic,true)}</select>
  <label for="sn">姓名</label><input id="sn" required maxlength="20" value="${esc(f.name||'')}">
- <label for="sh">到職日期</label><input type="date" id="sh" required value="${esc(f.hire||'')}">
+ <label>到職日期</label>${dateSel('new',f.hp)}
  <label for="so">特休天數（空白＝依勞基法自動計算）</label><input type="number" id="so" inputmode="decimal" step="0.5" min="0" value="${esc(f.over||'')}">
  <div class="three"><div><label for="sg">投保級距</label><input type="number" id="sg" inputmode="numeric" min="0" placeholder="29500" value="${esc(f.grade??'')}"></div>
  <div><label for="sl">勞保自付</label><input type="number" id="sl" inputmode="numeric" min="0" value="${esc(f.labor??'')}"></div>
@@ -279,7 +288,7 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>新增並同步</button></form>
  ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${dz(q.total)}${a.over!==''?'（手動）':'（依法）'}</span></summary>
  <div class="pbody"><label>所屬診所<select data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></label>
- <span class="edit" data-row="${esc(a.id)}"><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
+ <span class="edit" data-row="${esc(a.id)}"><label class="full">到職日期${dateSel('edit',dparts(a.hire))}</label><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
  <label>投保級距<input type="number" min="0" inputmode="numeric" data-ef="grade" value="${esc(a.grade)}"></label>
  <label>勞保自付<input type="number" min="0" inputmode="numeric" data-ef="labor" value="${esc(a.labor)}"></label>
  <label>健保自付<input type="number" min="0" inputmode="numeric" data-ef="health" value="${esc(a.health)}"></label>
@@ -307,12 +316,12 @@ function addLeave(){const f=S.form,a=S.staff.find(x=>x.id===f.aid);const d=parse
  if(!a||!pd(f.start)||!(d>0)){toast('請確認助理、日期與天數');return}
  const end=f.half==='全天'?f.end:f.start;if(pd(end)<pd(f.start)){toast('結束日期不能早於開始日期');return}
  act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||''},`已登記：${a.name} ${f.type} ${dz(d)}`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
-function addStaff(){const f=S.sf||{};if(!f.clinic){toast('請先選擇診所');return}if(!f.name||!pd(f.hire)){toast('請填姓名和到職日期');return}
+function addStaff(){const f=S.sf||{};f.hire=dbuild(f.hp);if(f.hire==='bad'){toast('到職日期不存在，請確認年月日');return}if(!f.clinic){toast('請先選擇診所');return}if(!f.name||!pd(f.hire)){toast('請填姓名和到職日期');return}
  act('addStaff',{name:f.name.trim(),hire:f.hire,over:f.over??'',clinic:f.clinic,grade:money(f.grade),labor:money(f.labor),health:money(f.health),note:f.note||''},'已新增 '+f.name,()=>{S.sf={clinic:f.clinic}})}
 function addClinic(){const n=(S.cn||'').trim();if(!n){toast('請輸入診所名稱');return}act('addClinic',{name:n},'已新增診所 '+n,()=>{S.cn=''})}
 const delClinic=id=>act('delClinic',{id},'已刪除診所');
 const setClinic=(id,name)=>act('setStaff',{id,clinic:name},'已移到 '+name);
-const setOver=(id,o)=>act('setStaff',{id,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),note:o.note||''},'已更新');
+const setOver=(id,o)=>act('setStaff',{id,hire:o.hire,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),note:o.note||''},'已更新');
 const delLeave=id=>act('delLeave',{id},'已刪除這筆請假');
 const delStaff=id=>act('delStaff',{id},'已刪除助理');
 function armDelete(btn,fn){if(btn.dataset.arm){fn();return}btn.dataset.arm='1';btn.textContent='確定刪除？';btn.classList.remove('sm');
@@ -329,12 +338,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.cf!=null&&t.matches('[data-cf]')){S.cf=t.dataset.cf;render()}
  else if(t.dataset.delclinic&&!S.busy)armDelete(t,()=>delClinic(t.dataset.delclinic));
  else if(t.dataset.delstaff&&!S.busy)armDelete(t,()=>delStaff(t.dataset.delstaff));
- else if(t.dataset.ov&&!S.busy){const box=document.querySelector(`[data-row="${CSS.escape(t.dataset.ov)}"]`),o={};box.querySelectorAll('[data-ef]').forEach(i=>o[i.dataset.ef]=i.value.trim());setOver(t.dataset.ov,o)}
+ else if(t.dataset.ov&&!S.busy){const box=document.querySelector(`[data-row="${CSS.escape(t.dataset.ov)}"]`),o={};box.querySelectorAll('[data-ef]').forEach(i=>o[i.dataset.ef]=i.value.trim());o.hire=dbuild(dread(box.querySelector('.dsel')));if(o.hire===''||o.hire==='bad'){toast('到職日期不正確，請確認年月日');return}setOver(t.dataset.ov,o)}
  else if(t.id==='refresh')load();
  else if(t.id==='logout'){PASS='';store.set('leavePass','');store.set('leaveData','');warm();S.staff=[];S.leaves=[];S.clinics=[];setStatus();render()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?S.open.add(d.dataset.k):S.open.delete(d.dataset.k)}},true);
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
+ if(e.target.closest('[data-d="new"]')){S.sf=S.sf||{};S.sf.hp=dread(e.target.closest('.dsel'));return}
  if(id==='yearSel'){S.year=+v;render();return}
  if(id==='monthSel'){S.month=+v;render();return}
  if(e.target.dataset.mv){if(v&&!S.busy)setClinic(e.target.dataset.mv,v);return}
