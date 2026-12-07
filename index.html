@@ -66,6 +66,19 @@ textarea{min-height:70px}
 .rec:first-child{border-top:0}
 .rec .t{font-weight:700;grid-column:1}.rec .d{font-size:13px;color:var(--mute);grid-column:1}
 .edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}.edit label{font-size:12px;font-weight:500;margin:0;color:var(--mute)}.edit input{min-height:38px;margin-top:2px}
+details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
+.grp>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px}
+.grp>summary::after,.person>summary::after{content:"›";font-size:22px;color:var(--mute);transition:transform .15s;margin-left:auto}
+.grp[open]>summary::after,.person[open]>summary::after{transform:rotate(90deg)}
+.grp>summary b{font-size:17px}.grp[open]>summary{border-bottom:1px solid var(--line);padding-bottom:10px}
+.person{border-top:1px solid var(--line)}.grp[open] .person:first-of-type{border-top:0}
+.person>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px 0;align-items:center}
+.person>summary .t{font-weight:700;font-size:16px}.person>summary .d{grid-row:2;font-size:13px;color:var(--mute)}
+.person>summary::after{grid-row:1/3;grid-column:2}
+.pbody{padding:0 0 16px}.pbody>label{font-size:12px;font-weight:500;color:var(--mute);margin:0 0 6px}.pbody select{min-height:42px;margin-top:2px}
+.edit .full{grid-column:1/3}.edit textarea{min-height:170px;margin-top:2px;line-height:1.6;font-size:15px}
+.acts{display:flex;gap:8px;margin-top:12px}.acts .btn{flex:1}
+@media(prefers-reduced-motion:reduce){details summary::after{transition:none}}
 .rec .btn{grid-row:1/3;grid-column:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
@@ -150,7 +163,7 @@ const money=v=>{const n=parseFloat(String(v??'').replace(/[,$\s]/g,''));return i
 const ntd=v=>v===''||v==null?'—':'$'+Number(v).toLocaleString('en-US');
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
-const S={clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
+const S={open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
 let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
@@ -253,18 +266,16 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <div class="three"><div><label for="sg">投保級距</label><input type="number" id="sg" inputmode="numeric" min="0" placeholder="29500" value="${esc(f.grade??'')}"></div>
  <div><label for="sl">勞保自付</label><input type="number" id="sl" inputmode="numeric" min="0" value="${esc(f.labor??'')}"></div>
  <div><label for="sz">健保自付</label><input type="number" id="sz" inputmode="numeric" min="0" value="${esc(f.health??'')}"></div></div>
- <label for="sk">備註（可不填）</label><textarea id="sk" maxlength="3000">${esc(f.note||'')}</textarea>
+ <label for="sk">備註（可不填）</label><textarea id="sk" maxlength="3000" rows="6" style="min-height:140px;line-height:1.6">${esc(f.note||'')}</textarea>
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>新增並同步</button></form>
- ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';return `<div class="card"><b>${esc(n)}（${list.length}）</b>${list.map(a=>{const q=annual(a);return `<div class="rec"><div class="t">${esc(a.name)}</div>
- <div class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${fmt(q.total)} 天${a.over!==''?'（手動）':'（依法）'}
- <span style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap"><select style="max-width:150px;min-height:38px" data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></span>
+ ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${fmt(q.total)} 天${a.over!==''?'（手動）':'（依法）'}</span></summary>
+ <div class="pbody"><label>所屬診所<select data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></label>
  <span class="edit" data-row="${esc(a.id)}"><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
  <label>投保級距<input type="number" min="0" inputmode="numeric" data-ef="grade" value="${esc(a.grade)}"></label>
  <label>勞保自付<input type="number" min="0" inputmode="numeric" data-ef="labor" value="${esc(a.labor)}"></label>
  <label>健保自付<input type="number" min="0" inputmode="numeric" data-ef="health" value="${esc(a.health)}"></label>
- <label style="grid-column:1/3">備註<textarea data-ef="note" maxlength="3000" style="min-height:60px;margin-top:2px">${esc(a.note||'')}</textarea></label></span>
- <button class="btn ghost sm" type="button" data-ov="${esc(a.id)}" style="margin-top:6px">儲存</button></div>
- <button class="btn danger sm" type="button" data-delstaff="${esc(a.id)}">刪除</button></div>`}).join('')}</div>`}).join('')||'<div class="card empty">還沒有助理</div>'}
+ <label class="full">備註<textarea data-ef="note" maxlength="3000" rows="7">${esc(a.note||'')}</textarea></label></span>
+ <div class="acts"><button class="btn" type="button" data-ov="${esc(a.id)}">儲存</button><button class="btn danger" type="button" data-delstaff="${esc(a.id)}">刪除助理</button></div></div></details>`}).join('')}</details>`}).join('')||'<div class="card empty">還沒有助理</div>'}
  <p class="hint">刪除助理時，他的請假紀錄也會一起從試算表刪除。診所底下還有助理時不能刪，請先把助理移到別間或刪除。</p>`}
 function rulesView(){return `<h2>假別說明</h2><div class="card"><table class="stack"><thead><tr><th>假別</th><th>一年上限</th><th>薪資</th></tr></thead><tbody>
  ${TYPES.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td>${esc(t.info)}</td><td>${esc(t.pay)}</td></tr>`).join('')}</tbody></table></div>
@@ -312,6 +323,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.ov&&!S.busy){const box=document.querySelector(`[data-row="${CSS.escape(t.dataset.ov)}"]`),o={};box.querySelectorAll('[data-ef]').forEach(i=>o[i.dataset.ef]=i.value.trim());setOver(t.dataset.ov,o)}
  else if(t.id==='refresh')load();
  else if(t.id==='logout'){PASS='';store.set('leavePass','');store.set('leaveData','');warm();S.staff=[];S.leaves=[];S.clinics=[];setStatus();render()}});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?S.open.add(d.dataset.k):S.open.delete(d.dataset.k)}},true);
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
  if(id==='yearSel'){S.year=+v;render();return}
