@@ -61,6 +61,10 @@ const ACTIONS = {
     if ('clinic' in d) sh.getRange(r.row, 7).setValue(clean_(d.clinic));
     if ('grade' in d) sh.getRange(r.row, 8, 1, 3).setValues([[num_(d.grade), num_(d.labor), num_(d.health)]]);
     if ('note' in d) sh.getRange(r.row, 11).setValue(note_(d.note));
+    if (d.status === '離職' || d.status === '在職') {
+      sh.getRange(r.row, 5).setValue(d.status);
+      sh.getRange(r.row, 12).setValue(/^\d{4}-\d{2}-\d{2}$/.test(d.left || '') ? d.left : '');
+    }
   },
   delStaff: d => {
     const r = find_(SH.staff, d.id);
@@ -87,7 +91,7 @@ function listAll_() {
   const day = v => v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || '');
   return {
     clinics: rows_(SH.clinic).map(r => ({ id: String(r[0]), name: String(r[1]) })),
-    staff: rows_(SH.staff).map(r => ({ id: String(r[0]), name: String(r[1]), hire: day(r[2]), over: r[3] === '' ? '' : String(r[3]), clinic: String(r[6] || ''), grade: r[7] === '' || r[7] == null ? '' : Number(r[7]), labor: r[8] === '' || r[8] == null ? '' : Number(r[8]), health: r[9] === '' || r[9] == null ? '' : Number(r[9]), note: String(r[10] || '') })),
+    staff: rows_(SH.staff).map(r => ({ id: String(r[0]), name: String(r[1]), hire: day(r[2]), over: r[3] === '' ? '' : String(r[3]), clinic: String(r[6] || ''), grade: r[7] === '' || r[7] == null ? '' : Number(r[7]), labor: r[8] === '' || r[8] == null ? '' : Number(r[8]), health: r[9] === '' || r[9] == null ? '' : Number(r[9]), note: String(r[10] || ''), status: String(r[4] || '在職'), left: day(r[11]) })),
     leaves: rows_(SH.leave).map(r => ({ id: String(r[0]), aid: String(r[1]), name: String(r[2]), start: day(r[3]), end: day(r[4]) || day(r[3]), type: String(r[5]), half: String(r[6] || '全天'), days: Number(r[7]) || 0, why: String(r[8] || '') }))
   };
 }

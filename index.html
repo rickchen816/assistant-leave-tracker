@@ -90,6 +90,10 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .edit .full{grid-column:1/3}.edit textarea{min-height:170px;margin-top:2px;line-height:1.6;font-size:15px}
 .acts{display:flex;gap:8px;margin-top:12px}.acts .btn{flex:1}
 @media(prefers-reduced-motion:reduce){details summary::after{transition:none}}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.dlg{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:480px;max-height:90vh;overflow:auto}
+.opt{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}.opt.on{border-color:var(--brand);background:var(--soft)}
+@media(min-width:600px){.mask{align-items:center}}
 .rec .btn{grid-row:1/3;grid-column:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
@@ -186,6 +190,7 @@ function dateSel(key,o){o=o||{};const Y=today().getFullYear(),ys=[];for(let y=Y;
  return `<span class="dsel" data-d="${esc(key)}"><select data-p="y" aria-label="年">${opt('','年',o.y)}${ys.map(y=>opt(y,'民國'+(y-1911)+'年',o.y)).join('')}</select>
  <select data-p="m" aria-label="月">${opt('','月',o.m)}${Array.from({length:12},(_,i)=>opt(i+1,(i+1)+' 月',o.m)).join('')}</select>
  <select data-p="d" aria-label="日">${opt('','日',o.d)}${Array.from({length:31},(_,i)=>opt(i+1,(i+1)+' 日',o.d)).join('')}</select></span>`}
+const ACT=()=>S.staff.filter(a=>a.status!=='離職');
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -193,7 +198,7 @@ let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
 function apply(all){S.clinics=all.clinics||[];
- S.staff=(all.staff||[]).map(a=>({...a,note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));
+ S.staff=(all.staff||[]).map(a=>({...a,status:a.status||'在職',left:a.left||'',note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));
  S.leaves=(all.leaves||[]).map(l=>({...l,start:pd(l.start),end:pd(l.end)||pd(l.start)})).filter(l=>l.start);
  S.err=null;S.synced=new Date();store.set('leaveData',JSON.stringify(all));store.set('leaveAt',String(Date.now()))}
 async function api(action,data){
@@ -227,10 +232,10 @@ function card(a){const q=annual(a);if(!q)return '';const pct=q.total?Math.min(10
    <div class="bar"><i style="width:${pct}%"></i></div>
    <div class="barlab"><span>已休 ${dz(q.used)} / 共 ${dz(q.total)}</span><span>${q.s?ymd(q.s)+' ～ '+ymd(q.e):'未滿 6 個月，尚無特休'}</span></div></div>`}
 function clinicOpts(sel,withEmpty){return (withEmpty?'<option value="">請選擇診所</option>':'')+S.clinics.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join('')}
-function home(){if(!S.staff.length)return `<h2>總覽</h2><div class="card empty">還沒有助理。<br><br><button class="btn" data-go="staff" type="button">新增第一位助理</button></div>`;
+function home(){if(!ACT().length)return `<h2>總覽</h2><div class="card empty">還沒有助理。<br><br><button class="btn" data-go="staff" type="button">新增第一位助理</button></div>`;
  const names=clinicNames();if(S.cf&&!names.includes(S.cf))S.cf='';
  const chips=`<div class="chips" style="margin-bottom:12px">${['',...names].map(n=>`<button type="button" class="btn ghost sm ${S.cf===n?'on':''}" data-cf="${esc(n)}">${n?esc(n):'全部'}</button>`).join('')}</div>`;
- return `<h2>總覽</h2>`+chips+names.filter(n=>!S.cf||n===S.cf).map(n=>{const list=S.staff.filter(a=>cOf(a)===n);
+ return `<h2>總覽</h2>`+chips+names.filter(n=>!S.cf||n===S.cf).map(n=>{const list=ACT().filter(a=>cOf(a)===n);
   return `<h3 style="font-size:15px;color:var(--mute);margin:18px 0 8px">${esc(n)}（${list.length} 位）</h3>`+(list.length?list.map(card).join(''):'<p class="hint">這間診所還沒有助理</p>')}).join('')}
 function usedIn(aid,y){const o={};S.leaves.filter(l=>l.aid===aid&&l.start.getFullYear()===y).forEach(l=>o[l.type]=(o[l.type]||0)+l.days);return o}
 function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;return home()}
@@ -274,10 +279,10 @@ function calendar(f){const m=f.cal||f.start.slice(0,7),[y,mo]=m.split('-').map(N
  <div class="calw"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
  <div class="calg" id="calg">${cells.join('')}</div>
  <div class="calsum"><b id="calsum">${sum}</b><span class="hint" style="margin:0">${f.type==='特休補登'?'補登：日期選該期任一天即可，天數直接填已休總數':f.half==='全天'?'點開始日，按住拖到結束日；或先點開始、再點結束':'半天假只能選一天'}</span></div></div>`}
-function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="card empty">請先新增助理。<br><br><button class="btn" data-go="staff" type="button">去新增助理</button></div>`;
+function addView(){if(!ACT().length)return `<h2>登記請假</h2><div class="card empty">請先新增助理。<br><br><button class="btn" data-go="staff" type="button">去新增助理</button></div>`;
  const f=S.form;if(f.aid&&!f.clinic){const x=S.staff.find(a=>a.id===f.aid);if(x)f.clinic=cOf(x)}
- const names=clinicNames().filter(n=>S.staff.some(a=>cOf(a)===n));if(!names.includes(f.clinic))f.clinic=names[0];
- const pool=S.staff.filter(a=>cOf(a)===f.clinic);if(!pool.some(a=>a.id===f.aid))f.aid=pool[0].id;f.start=f.start||ymd(today());f.end=f.end||f.start;f.half=f.half||'全天';f.type=f.type||'特別休假';if(f.days==null||f.auto!==false)f.days=countDays(f);
+ const names=clinicNames().filter(n=>ACT().some(a=>cOf(a)===n));if(!names.includes(f.clinic))f.clinic=names[0];
+ const pool=ACT().filter(a=>cOf(a)===f.clinic);if(!pool.some(a=>a.id===f.aid))f.aid=pool[0].id;f.start=f.start||ymd(today());f.end=f.end||f.start;f.half=f.half||'全天';f.type=f.type||'特別休假';if(f.days==null||f.auto!==false)f.days=countDays(f);
  const w=checks(f),t=TYPES.find(x=>x.n===f.type);
  return `<h2>登記請假</h2><form class="card" id="leaveForm">
  <label for="fc">診所</label><select id="fc">${names.map(n=>`<option ${n===f.clinic?'selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -291,6 +296,16 @@ function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="c
  <label for="fw">事由（可不填）</label><input id="fw" value="${esc(f.why||'')}" maxlength="80">
  ${w.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>送出並同步到試算表</button></form>`}
+function dialog(){const a=S.dlg&&S.staff.find(x=>x.id===S.dlg);if(!a)return '';const q=annual(a);
+ return `<div class="mask" data-dlgclose><div class="dlg" role="dialog" aria-modal="true" aria-label="處理 ${esc(a.name)}">
+ <h2 style="margin:0 0 4px">${esc(a.name)} 要怎麼處理？</h2><p class="hint" style="margin:0 0 12px">${esc(cOf(a))}・到職 ${esc(ymd(pd(a.hire)))}</p>
+ <div class="opt on"><b>離職，保留資料（建議）</b><span class="hint" style="margin:4px 0 8px;display:block">不再出現在總覽和請假頁，請假紀錄和備註都保留，之後可以恢復。</span>
+ <label style="margin:0 0 4px;font-size:13px">離職日期</label>${dateSel('left',S.dlgDate||dparts(ymd(today())))}
+ ${q&&q.s&&q.left>0?`<div class="warn" style="margin-top:10px">本期特休還剩 ${dz(q.left)}，依法離職時要結算工資。</div>`:''}
+ <button class="btn" style="width:100%;margin-top:12px" type="button" data-resign="${esc(a.id)}" ${S.busy?'disabled':''}>確定離職，保留資料</button></div>
+ <div class="opt"><b>刪除這位助理的所有資料</b><span class="hint" style="margin:4px 0 8px;display:block">助理資料和所有請假紀錄都會從試算表刪除，無法復原。</span>
+ <button class="btn danger" style="width:100%" type="button" data-delstaff="${esc(a.id)}" ${S.busy?'disabled':''}>刪除所有資料</button></div>
+ <button class="btn ghost" style="width:100%;margin-top:10px" type="button" data-dlgclose>取消</button></div></div>`}
 function staffView(){const f=S.sf||{};const names=clinicNames();
  return `<h2>助理管理</h2>
  <div class="card"><b>診所（${S.clinics.length}）</b>
@@ -306,15 +321,19 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <div><label for="sz">健保自付</label><input type="number" id="sz" inputmode="numeric" min="0" value="${esc(f.health??'')}"></div></div>
  <label for="sk">備註（可不填）</label><textarea id="sk" maxlength="3000" rows="6" style="min-height:140px;line-height:1.6">${esc(f.note||'')}</textarea>
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>新增並同步</button></form>
- ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${dz(q.total)}${a.over!==''?'（手動）':'（依法）'}</span></summary>
+ ${names.map(n=>{const list=ACT().filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${dz(q.total)}${a.over!==''?'（手動）':'（依法）'}</span></summary>
  <div class="pbody"><label>所屬診所<select data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></label>
  <span class="edit" data-row="${esc(a.id)}"><label class="full">到職日期${dateSel('edit',dparts(a.hire))}</label><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
  <label>投保級距<input type="number" min="0" inputmode="numeric" data-ef="grade" value="${esc(a.grade)}"></label>
  <label>勞保自付<input type="number" min="0" inputmode="numeric" data-ef="labor" value="${esc(a.labor)}"></label>
  <label>健保自付<input type="number" min="0" inputmode="numeric" data-ef="health" value="${esc(a.health)}"></label>
  <label class="full">備註<textarea data-ef="note" maxlength="3000" rows="7">${esc(a.note||'')}</textarea></label></span>
- <div class="acts"><button class="btn" type="button" data-ov="${esc(a.id)}">儲存</button><button class="btn danger" type="button" data-delstaff="${esc(a.id)}">刪除助理</button></div></div></details>`}).join('')}</details>`}).join('')||'<div class="card empty">還沒有助理</div>'}
- <p class="hint">刪除助理時，他的請假紀錄也會一起從試算表刪除。診所底下還有助理時不能刪，請先把助理移到別間或刪除。</p>`}
+ <div class="acts"><button class="btn" type="button" data-ov="${esc(a.id)}">儲存</button><button class="btn danger" type="button" data-dlg="${esc(a.id)}">離職／刪除</button></div></div></details>`}).join('')}</details>`}).join('')||'<div class="card empty">還沒有助理</div>'}
+${(()=>{const gone=S.staff.filter(a=>a.status==='離職');if(!gone.length)return '';const k='c:__left';
+ return `<details class="card grp" data-k="${k}" ${S.open.has(k)?'open':''}><summary><b>已離職</b><span class="hint" style="margin:0">${gone.length} 位，資料保留中</span></summary>${gone.map(a=>`<div class="rec"><div class="t">${esc(a.name)}</div><div class="d">${esc(cOf(a))}・到職 ${esc(ymd(pd(a.hire)))}${a.left?'・離職 '+esc(a.left):''}</div>
+ <span style="grid-row:1/3;grid-column:2;display:flex;gap:6px"><button class="btn ghost sm" type="button" data-back2="${esc(a.id)}">恢復在職</button><button class="btn danger sm" type="button" data-delstaff="${esc(a.id)}">刪除</button></span></div>`).join('')}</details>`})()}
+ ${dialog()}
+ <p class="hint">「離職」會保留所有資料，總覽和請假頁不再顯示；在「已離職」裡可以恢復或永久刪除。永久刪除時，請假紀錄也會一起刪除。診所底下還有助理時不能刪，請先把助理移到別間或刪除。</p>`}
 function rulesView(){return `<h2>假別說明</h2><div class="card"><table class="stack"><thead><tr><th>假別</th><th>一年上限</th><th>薪資</th></tr></thead><tbody>
  ${TYPES.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td>${esc(t.info)}</td><td>${esc(t.pay)}</td></tr>`).join('')}</tbody></table></div>
  <div class="card"><b>特休天數（勞基法第 38 條，週年制）</b><table class="stack"><thead><tr><th>年資</th><th>天數</th></tr></thead><tbody>
@@ -343,11 +362,13 @@ const delClinic=id=>act('delClinic',{id},'已刪除診所');
 const setClinic=(id,name)=>act('setStaff',{id,clinic:name},'已移到 '+name);
 const setOver=(id,o)=>act('setStaff',{id,hire:o.hire,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),note:o.note||''},'已更新');
 const delLeave=id=>act('delLeave',{id},'已刪除這筆請假');
-const delStaff=id=>act('delStaff',{id},'已刪除助理');
+const delStaff=id=>act('delStaff',{id},'已刪除助理',()=>{S.dlg=null});
+const resign=(id,d)=>act('setStaff',{id,status:'離職',left:d},'已設為離職，資料保留',()=>{S.dlg=null});
+const restore=id=>act('setStaff',{id,status:'在職',left:''},'已恢復在職');
 function armDelete(btn,fn){if(btn.dataset.arm){fn();return}btn.dataset.arm='1';btn.textContent='確定刪除？';btn.classList.remove('sm');
  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.arm;btn.textContent='刪除';btn.classList.add('sm')}},4000)}
 
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-dlgclose]');if(!t)return;
  if(t.dataset.tab)go(t.dataset.tab);
  else if(t.dataset.go)go(t.dataset.go);
  else if(t.dataset.open!=null&&!t.matches('button')){S.detail=t.dataset.open;S.month=0;render();window.scrollTo(0,0)}
@@ -358,6 +379,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
  else if(t.dataset.cf!=null&&t.matches('[data-cf]')){S.cf=t.dataset.cf;render()}
  else if(t.dataset.delclinic&&!S.busy)armDelete(t,()=>delClinic(t.dataset.delclinic));
+ else if(t.dataset.dlg){S.dlg=t.dataset.dlg;S.dlgDate=null;render()}
+ else if(t.hasAttribute('data-dlgclose')&&(t===e.target||t.matches('button'))){S.dlg=null;render()}
+ else if(t.dataset.resign&&!S.busy){const box=document.querySelector('[data-d="left"]'),d=dbuild(dread(box));if(!d||d==='bad'){toast('離職日期不正確');return}resign(t.dataset.resign,d)}
+ else if(t.dataset.back2&&!S.busy)restore(t.dataset.back2);
  else if(t.dataset.delstaff&&!S.busy)armDelete(t,()=>delStaff(t.dataset.delstaff));
  else if(t.dataset.ov&&!S.busy){const box=document.querySelector(`[data-row="${CSS.escape(t.dataset.ov)}"]`),o={};box.querySelectorAll('[data-ef]').forEach(i=>o[i.dataset.ef]=i.value.trim());o.hire=dbuild(dread(box.querySelector('.dsel')));if(o.hire===''||o.hire==='bad'){toast('到職日期不正確，請確認年月日');return}setOver(t.dataset.ov,o)}
  else if(t.id==='refresh')load();
@@ -377,6 +402,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.
  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)}
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
+ if(e.target.closest('[data-d="left"]')){S.dlgDate=dread(e.target.closest('.dsel'));return}
  if(e.target.closest('[data-d="new"]')){S.sf=S.sf||{};S.sf.hp=dread(e.target.closest('.dsel'));return}
  if(id==='yearSel'){S.year=+v;render();return}
  if(id==='monthSel'){S.month=+v;render();return}
