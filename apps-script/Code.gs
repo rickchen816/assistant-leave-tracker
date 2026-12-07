@@ -52,13 +52,14 @@ const ACTIONS = {
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(d.hire || '')) throw new Error('請填姓名和到職日期');
     const over = d.over === '' || d.over == null ? '' : Number(d.over);
     const sh = sheet_(SH.staff), row = sh.getLastRow() + 1;
-    sh.getRange(row, 1, 1, 10).setValues([["'" + uid_('A'), name, d.hire, over, '在職', "'" + now_(), clinic, num_(d.grade), num_(d.labor), num_(d.health)]]);
+    sh.getRange(row, 1, 1, 11).setValues([["'" + uid_('A'), name, d.hire, over, '在職', "'" + now_(), clinic, num_(d.grade), num_(d.labor), num_(d.health), note_(d.note)]]);
   },
   setStaff: d => {
     const r = find_(SH.staff, d.id), sh = sheet_(SH.staff);
     if ('over' in d) sh.getRange(r.row, 4).setValue(d.over === '' ? '' : Number(d.over));
     if ('clinic' in d) sh.getRange(r.row, 7).setValue(clean_(d.clinic));
     if ('grade' in d) sh.getRange(r.row, 8, 1, 3).setValues([[num_(d.grade), num_(d.labor), num_(d.health)]]);
+    if ('note' in d) sh.getRange(r.row, 11).setValue(note_(d.note));
   },
   delStaff: d => {
     const r = find_(SH.staff, d.id);
@@ -85,7 +86,7 @@ function listAll_() {
   const day = v => v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || '');
   return {
     clinics: rows_(SH.clinic).map(r => ({ id: String(r[0]), name: String(r[1]) })),
-    staff: rows_(SH.staff).map(r => ({ id: String(r[0]), name: String(r[1]), hire: day(r[2]), over: r[3] === '' ? '' : String(r[3]), clinic: String(r[6] || ''), grade: r[7] === '' || r[7] == null ? '' : Number(r[7]), labor: r[8] === '' || r[8] == null ? '' : Number(r[8]), health: r[9] === '' || r[9] == null ? '' : Number(r[9]) })),
+    staff: rows_(SH.staff).map(r => ({ id: String(r[0]), name: String(r[1]), hire: day(r[2]), over: r[3] === '' ? '' : String(r[3]), clinic: String(r[6] || ''), grade: r[7] === '' || r[7] == null ? '' : Number(r[7]), labor: r[8] === '' || r[8] == null ? '' : Number(r[8]), health: r[9] === '' || r[9] == null ? '' : Number(r[9]), note: String(r[10] || '') })),
     leaves: rows_(SH.leave).map(r => ({ id: String(r[0]), aid: String(r[1]), name: String(r[2]), start: day(r[3]), end: day(r[4]) || day(r[3]), type: String(r[5]), half: String(r[6] || '全天'), days: Number(r[7]) || 0, why: String(r[8] || '') }))
   };
 }
@@ -98,6 +99,7 @@ function find_(n, id) {
   throw new Error('找不到這筆資料，可能已被刪除，請重新整理');
 }
 function num_(v) { if (v === '' || v == null) return ''; const n = Number(String(v).replace(/[,$\s]/g, '')); return isNaN(n) ? '' : n; }
+function note_(s) { s = String(s == null ? '' : s).trim().slice(0, 3000); return s ? "'" + s : ''; }
 function clean_(s) { return String(s == null ? '' : s).trim().slice(0, 80).replace(/^[=+\-@]/, "'$&"); }
 function uid_(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
