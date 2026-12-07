@@ -135,6 +135,7 @@ const TYPES=[
  {n:'公假',lim:null,pay:'全薪',info:'依實際需要'},
  {n:'公傷病假',lim:null,pay:'全薪（職災補償）',info:'依實際需要'},
  {n:'補休',lim:null,pay:'—',info:'依加班換得時數'},
+ {n:'特休預借',lim:null,pay:'全薪',info:'提早請下一期的特休，算進下一期已休'},
  {n:'特休折現',lim:null,pay:'發給工資',info:'期滿未休的特休改發工資；日期選該期最後一天，算進該期已休'}];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -146,15 +147,18 @@ function pd(v){if(v==null||v==='')return null;if(/^\d+(\.\d+)?$/.test(String(v))
 function addM(d,n){const y=d.getFullYear(),m=d.getMonth()+n,last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(d.getDate(),last))}
 function months(h,t){return (t.getFullYear()-h.getFullYear())*12+t.getMonth()-h.getMonth()-(t.getDate()<h.getDate()?1:0)}
 function legal(m){return m<6?0:m<12?3:m<24?7:m<36?10:m<60?14:m<120?15:Math.min(30,6+Math.floor(m/12))}
+const ISAL=t=>t==='特別休假'||t==='特休折現'||t==='特休預借';
+function effDate(a,l){if(l.type!=='特休預借')return l.start;const h=pd(a.hire);if(!h)return l.start;
+ let c=addM(h,6);if(c>l.start)return c;for(let k=1;k<200;k++){c=addM(h,12*k);if(c>l.start)return c}return l.start}
 function annual(a){const h=pd(a.hire),t=today();if(!h)return null;const m=months(h,t);let s=null,e=null;
  if(m>=6&&m<12){s=addM(h,6);e=addM(h,12)}else if(m>=12){s=addM(h,12*Math.floor(m/12));e=addM(s,12)}
  if(e)e.setDate(e.getDate()-1);
  const law=legal(m),total=a.over!==''&&!isNaN(+a.over)?+a.over:law;
- const used=s?S.leaves.filter(l=>l.aid===a.id&&(l.type==='特別休假'||l.type==='特休折現')&&l.start>=s&&l.start<=e).reduce((x,l)=>x+l.days,0):0;
+ const used=s?S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=e).reduce((x,l)=>x+l.days,0):0;
  return {m,s,e,law,total,used,left:total-used}}
 function history(a){const h=pd(a.hire),t=today();if(!h)return [];const m=months(h,t),out=[];
  const add=(s,e,days,cur)=>{const end=new Date(e);end.setDate(end.getDate()-1);
-  const used=S.leaves.filter(l=>l.aid===a.id&&(l.type==='特別休假'||l.type==='特休折現')&&l.start>=s&&l.start<=end).reduce((x,l)=>x+l.days,0);out.push({s,e:end,days,used,cur})};
+  const used=S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=end).reduce((x,l)=>x+l.days,0);out.push({s,e:end,days,used,cur})};
  if(m>=6)add(addM(h,6),addM(h,12),3,m<12);
  for(let k=1;k<=Math.floor(m/12);k++)add(addM(h,12*k),addM(h,12*k+12),legal(12*k),k===Math.floor(m/12));
  const c=out.find(x=>x.cur);if(c&&a.over!==''&&!isNaN(+a.over))c.days=+a.over;
