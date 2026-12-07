@@ -51,7 +51,7 @@ header .btn{background:rgba(255,255,255,.18);color:inherit}
 .ins{grid-column:1/3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ins span{background:var(--soft);border-radius:10px;padding:6px 8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}.ins small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
 .bar{grid-column:1/3;height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
-.barlab{grid-column:1/3;font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
+.barlab{grid-column:1/3;font-size:13px;color:var(--mute);display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px}
 label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)}
 textarea{min-height:70px}
@@ -161,6 +161,7 @@ function history(a){const h=pd(a.hire),t=today();if(!h)return [];const m=months(
  return out.filter(x=>x.e>=new Date(2026,0,1)).reverse()}
 const money=v=>{const n=parseFloat(String(v??'').replace(/[,$\s]/g,''));return isNaN(n)?'':n};
 const ntd=v=>v===''||v==null?'—':'$'+Number(v).toLocaleString('en-US');
+const dz=n=>fmt(n)+' 天（'+fmt(n*2)+' 診）';
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -196,11 +197,11 @@ const cOf=a=>S.clinics.some(c=>c.name===a.clinic)?a.clinic:NOC;
 function card(a){const q=annual(a);if(!q)return '';const pct=q.total?Math.min(100,q.used/q.total*100):0;
   return `<div class="card ast" tabindex="0" role="button" data-open="${esc(a.id)}">
    <div class="nm">${esc(a.name)}</div>
-   <div class="big"><b>${fmt(q.left)}</b><small>特休剩餘(天)</small></div>
+   <div class="big"><b>${fmt(q.left)}</b><small>特休剩餘天數<br>＝${fmt(q.left*2)} 診</small></div>
    <div class="meta">年資 ${tenure(q.m)}・到職 ${esc(ymd(pd(a.hire)))}</div>
    ${a.grade!==''||a.labor!==''||a.health!==''?`<div class="ins"><span><small>投保級距</small>${ntd(a.grade)}</span><span><small>勞保自付</small>${ntd(a.labor)}</span><span><small>健保自付</small>${ntd(a.health)}</span></div>`:''}
    <div class="bar"><i style="width:${pct}%"></i></div>
-   <div class="barlab"><span>已休 ${fmt(q.used)} / 共 ${fmt(q.total)} 天</span><span>${q.s?ymd(q.s)+' ～ '+ymd(q.e):'未滿 6 個月，尚無特休'}</span></div></div>`}
+   <div class="barlab"><span>已休 ${dz(q.used)} / 共 ${dz(q.total)}</span><span>${q.s?ymd(q.s)+' ～ '+ymd(q.e):'未滿 6 個月，尚無特休'}</span></div></div>`}
 function clinicOpts(sel,withEmpty){return (withEmpty?'<option value="">請選擇診所</option>':'')+S.clinics.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join('')}
 function home(){if(!S.staff.length)return `<h2>總覽</h2><div class="card empty">還沒有助理。<br><br><button class="btn" data-go="staff" type="button">新增第一位助理</button></div>`;
  const names=clinicNames();if(S.cf&&!names.includes(S.cf))S.cf='';
@@ -212,27 +213,27 @@ function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;
  const q=annual(a),u=usedIn(a.id,S.year);
  const years=[...new Set([today().getFullYear(),...S.leaves.filter(l=>l.aid===a.id).map(l=>l.start.getFullYear())])].sort((x,y)=>y-x);
  const recs=S.leaves.filter(l=>l.aid===a.id&&l.start.getFullYear()===S.year).sort((x,y)=>y.start-x.start);
- const chips=Object.keys(u).map(k=>{const t=TYPES.find(x=>x.n===k);const over=t&&t.lim&&u[k]>t.lim;return `<span class="chip${over?' w':''}">${esc(k)} ${fmt(u[k])} 天${t&&t.lim?' / '+t.lim:''}</span>`}).join('')||'<span class="hint">這一年沒有請假紀錄</span>';
+ const chips=Object.keys(u).map(k=>{const t=TYPES.find(x=>x.n===k);const over=t&&t.lim&&u[k]>t.lim;return `<span class="chip${over?' w':''}">${esc(k)} ${dz(u[k])}${t&&t.lim?' / '+t.lim:''}</span>`}).join('')||'<span class="hint">這一年沒有請假紀錄</span>';
  return `<button class="back" data-back type="button">‹ 回總覽</button>
  <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="margin:0">${esc(a.name)}</h2><div class="hint">${esc(cOf(a))}・年資 ${tenure(q.m)}・到職 ${esc(ymd(pd(a.hire)))}</div></div>
- <div class="big" style="grid-row:auto"><b>${fmt(q.left)}</b><small>特休剩餘(天)</small></div></div>
- <div class="note" style="margin-top:12px">本期特休 ${q.s?ymd(q.s)+' ～ '+ymd(q.e):'（未滿 6 個月）'}：應有 <b>${fmt(q.total)}</b> 天${q.total!==q.law?'（依法 '+q.law+' 天，已手動調整）':''}，已休 <b>${fmt(q.used)}</b> 天</div>
+ <div class="big" style="grid-row:auto"><b>${fmt(q.left)}</b><small>特休剩餘天數<br>＝${fmt(q.left*2)} 診</small></div></div>
+ <div class="note" style="margin-top:12px">本期特休 ${q.s?ymd(q.s)+' ～ '+ymd(q.e):'（未滿 6 個月）'}：應有 <b>${dz(q.total)}</b>${q.total!==q.law?'（依法 '+q.law+' 天，已手動調整）':''}，已休 <b>${dz(q.used)}</b></div>
  <button class="btn" style="width:100%;margin-top:12px" data-addfor="${esc(a.id)}" type="button">＋ 幫 ${esc(a.name)} 登記請假</button></div>
  ${a.note?`<div class="card"><b>備註</b><p style="white-space:pre-wrap;margin:8px 0 0;font-size:15px">${esc(a.note)}</p></div>`:''}
  ${(()=>{const hs=history(a);if(!hs.length)return '';return `<div class="card"><b>歷年特休</b><div class="hint">從 2026 年開始記錄，更早的期間不列入。</div>${hs.map(x=>{const left=x.days-x.used;return `<div class="rec"><div class="t">${ymd(x.s)} ～ ${ymd(x.e)}${x.cur?'（本期）':''}</div>
- <div class="d">應有 ${fmt(x.days)} 天・已休 ${fmt(x.used)} 天・剩 ${fmt(left)} 天</div>${!x.cur&&left>0?`<span class="chip w" style="grid-row:1/3;grid-column:2">未休 ${fmt(left)} 天</span>`:''}</div>${!x.cur&&left>0?`<div class="hint" style="color:var(--warn)">這期已結束，未休的 ${fmt(left)} 天依法要發給工資，或雙方協商延到下一期。</div>`:''}`}).join('')}</div>`})()}
+ <div class="d">應有 ${dz(x.days)}・已休 ${dz(x.used)}・剩 ${dz(left)}</div>${!x.cur&&left>0?`<span class="chip w" style="grid-row:1/3;grid-column:2">未休 ${dz(left)}</span>`:''}</div>${!x.cur&&left>0?`<div class="hint" style="color:var(--warn)">這期已結束，未休的 ${dz(left)}依法要發給工資，或雙方協商延到下一期。</div>`:''}`}).join('')}</div>`})()}
  <div class="card"><div class="yr"><b>年度請假統計</b><select id="yearSel">${years.map(y=>`<option ${y===S.year?'selected':''}>${y}</option>`).join('')}</select></div><div class="chips">${chips}</div></div>
- <div class="card"><b>請假紀錄（${S.year}）</b>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${fmt(l.days)} 天</div>
+ <div class="card"><b>請假紀錄（${S.year}）</b>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${dz(l.days)}</div>
  <div class="d">${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''}${l.half!=='全天'?'（'+esc(l.half)+'）':''}${l.why?'・'+esc(l.why):''}</div>
  <button class="btn danger sm" data-delleave="${esc(l.id)}" type="button">刪除</button></div>`).join(''):'<p class="empty">沒有紀錄</p>'}</div>`}
 function countDays(f){if(f.half!=='全天')return 0.5;const s=pd(f.start),e=pd(f.end||f.start);if(!s||!e||e<s)return 0;return Math.round((e-s)/864e5)+1}
 function checks(f){const out=[],a=S.staff.find(x=>x.id===f.aid);if(!a||!f.type)return out;const d=+f.days||0,s=pd(f.start);if(!s)return out;
  const y=s.getFullYear(),u=usedIn(a.id,y),t=TYPES.find(x=>x.n===f.type);
- if(f.type==='特別休假'){const q=annual(a);if(!q.s)out.push('年資未滿 6 個月，依法還沒有特休。');else if(q.used+d>q.total)out.push(`超過本期特休：已休 ${fmt(q.used)} + 這次 ${fmt(d)} > 應有 ${fmt(q.total)} 天。`)}
- if(t&&t.lim&&(u[f.type]||0)+d>t.lim)out.push(`${f.type} ${y} 年已用 ${fmt(u[f.type]||0)} 天，加這次超過上限 ${t.lim} 天。`);
- if(f.type==='事假'||f.type==='家庭照顧假'){const tot=(u['事假']||0)+(u['家庭照顧假']||0)+d;if(tot>14)out.push(`事假＋家庭照顧假合計 ${fmt(tot)} 天，超過事假上限 14 天。`)}
+ if(f.type==='特別休假'){const q=annual(a);if(!q.s)out.push('年資未滿 6 個月，依法還沒有特休。');else if(q.used+d>q.total)out.push(`超過本期特休：已休 ${dz(q.used)} + 這次 ${dz(d)} > 應有 ${dz(q.total)}。`)}
+ if(t&&t.lim&&(u[f.type]||0)+d>t.lim)out.push(`${f.type} ${y} 年已用 ${dz(u[f.type]||0)}，加這次超過上限 ${t.lim} 天。`);
+ if(f.type==='事假'||f.type==='家庭照顧假'){const tot=(u['事假']||0)+(u['家庭照顧假']||0)+d;if(tot>14)out.push(`事假＋家庭照顧假合計 ${dz(tot)}，超過事假上限 14 天。`)}
  if(f.type==='生理假'){const n=S.leaves.filter(l=>l.aid===a.id&&l.type==='生理假'&&l.start.getFullYear()===y&&l.start.getMonth()===s.getMonth()).reduce((x,l)=>x+l.days,0);if(n+d>1)out.push('生理假每月以 1 天為限。');
-  const yr=(u['生理假']||0)+d;if(yr>3)out.push(`生理假全年已 ${fmt(yr)} 天，超過 3 天的部分要併入病假計算。`)}
+  const yr=(u['生理假']||0)+d;if(yr>3)out.push(`生理假全年已 ${dz(yr)}，超過 3 天的部分要併入病假計算。`)}
  if(f.half!=='全天'&&f.end&&f.end!==f.start)out.push('半天假只能選同一天。');
  return out}
 function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="card empty">請先新增助理。<br><br><button class="btn" data-go="staff" type="button">去新增助理</button></div>`;
@@ -249,7 +250,7 @@ function addView(){if(!S.staff.length)return `<h2>登記請假</h2><div class="c
  <div class="two"><div><label for="fs">開始日期</label><input type="date" id="fs" value="${esc(f.start)}"></div>
  <div><label for="fe">結束日期</label><input type="date" id="fe" value="${esc(f.half==='全天'?f.end:f.start)}" ${f.half!=='全天'?'disabled':''}></div></div>
  <label for="fd">天數</label><input type="number" id="fd" inputmode="decimal" step="0.5" min="0.5" value="${esc(f.days)}">
- <div class="hint">自動照日期算（含假日）。遇到休診日可以自己改，以 0.5 天為單位。</div>
+ <div class="hint">＝ <b>${fmt((+f.days||0)*2)} 診</b>（1 天＝2 診）。自動照日期算（含假日），遇到休診日可以自己改，以 0.5 天（1 診）為單位。</div>
  <label for="fw">事由（可不填）</label><input id="fw" value="${esc(f.why||'')}" maxlength="80">
  ${w.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>送出並同步到試算表</button></form>`}
@@ -268,7 +269,7 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <div><label for="sz">健保自付</label><input type="number" id="sz" inputmode="numeric" min="0" value="${esc(f.health??'')}"></div></div>
  <label for="sk">備註（可不填）</label><textarea id="sk" maxlength="3000" rows="6" style="min-height:140px;line-height:1.6">${esc(f.note||'')}</textarea>
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>新增並同步</button></form>
- ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${fmt(q.total)} 天${a.over!==''?'（手動）':'（依法）'}</span></summary>
+ ${names.map(n=>{const list=S.staff.filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${dz(q.total)}${a.over!==''?'（手動）':'（依法）'}</span></summary>
  <div class="pbody"><label>所屬診所<select data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></label>
  <span class="edit" data-row="${esc(a.id)}"><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
  <label>投保級距<input type="number" min="0" inputmode="numeric" data-ef="grade" value="${esc(a.grade)}"></label>
@@ -297,7 +298,7 @@ function go(tab){S.tab=tab;if(tab!=='home')S.detail=null;render();window.scrollT
 function addLeave(){const f=S.form,a=S.staff.find(x=>x.id===f.aid);const d=parseFloat(f.days);
  if(!a||!pd(f.start)||!(d>0)){toast('請確認助理、日期與天數');return}
  const end=f.half==='全天'?f.end:f.start;if(pd(end)<pd(f.start)){toast('結束日期不能早於開始日期');return}
- act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||''},`已登記：${a.name} ${f.type} ${fmt(d)} 天`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
+ act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||''},`已登記：${a.name} ${f.type} ${dz(d)}`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
 function addStaff(){const f=S.sf||{};if(!f.clinic){toast('請先選擇診所');return}if(!f.name||!pd(f.hire)){toast('請填姓名和到職日期');return}
  act('addStaff',{name:f.name.trim(),hire:f.hire,over:f.over??'',clinic:f.clinic,grade:money(f.grade),labor:money(f.labor),health:money(f.health),note:f.note||''},'已新增 '+f.name,()=>{S.sf={clinic:f.clinic}})}
 function addClinic(){const n=(S.cn||'').trim();if(!n){toast('請輸入診所名稱');return}act('addClinic',{name:n},'已新增診所 '+n,()=>{S.cn=''})}
