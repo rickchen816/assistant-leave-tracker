@@ -10,24 +10,26 @@
 <meta name="apple-mobile-web-app-title" content="請假紀錄">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0f5c5c">
+<meta name="theme-color" content="#c27bc9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 診所櫃台用的實用小工具，冷靜、清楚、一眼看懂剩幾天
+/* PALETTE: 粉紫 — 標題列粉紅到紫的漸層，主色薰衣草紫，淺粉紫底
+   VOICE: 診所櫃台用的實用小工具，冷靜、清楚、一眼看懂剩幾天
    IDEA: 像一本診所的出勤手冊，每位助理一張卡
    PICTURE: 每張卡上的大數字「剩幾天」與特休進度條
    COLOUR and TYPE: 牙科青綠為主、白底、珊瑚色當提醒；Noto Sans TC
    LAYOUT: 單欄手機版，底部分頁列，表單一欄排下來 */
 :root{color-scheme:light dark;
---bg:light-dark(#f3f7f6,#0c1514);--card:light-dark(#ffffff,#15201f);--ink:light-dark(#14211f,#e6efed);
---mute:light-dark(#5b6d6a,#93a6a2);--line:light-dark(#dbe5e3,#24312f);--brand:light-dark(#0f5c5c,#4fc1b3);
---brandInk:light-dark(#ffffff,#08201d);--soft:light-dark(#e3f1ef,#163230);--warn:light-dark(#b4441f,#ff9a74);
---warnBg:light-dark(#fff1ea,#3a1d12);--ok:light-dark(#1d7a52,#6fd4a2)}
+--bg:light-dark(#fbf6fc,#161019);--card:light-dark(#ffffff,#211826);--ink:light-dark(#2b1d35,#f4eaf7);
+--mute:light-dark(#76657f,#b5a3be);--line:light-dark(#eddff2,#3a2b42);--brand:light-dark(#8f55b8,#d6a3ee);
+--brandInk:light-dark(#ffffff,#261030);--soft:light-dark(#f5e8f8,#33223c);--warn:light-dark(#b24a2e,#ffa98a);
+--warnBg:light-dark(#fff0ea,#3d2019);--ok:light-dark(#2e7d5b,#7fd8ab);
+--h1:light-dark(#e58bbf,#7d3d6d);--we:light-dark(#c2508f,#f0a3cf);--h2:light-dark(#9b6bd6,#4b2d78)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
-header{background:var(--brand);color:var(--brandInk);padding:18px max(5vw,16px) 22px}
+header{background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;padding:18px max(5vw,16px) 22px}
 header .row{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
 h1{font-size:24px;line-height:1.1;margin:0;font-weight:900;flex:1}
 .sync{font-size:13px;opacity:.9;max-width:720px;margin:6px auto 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -69,7 +71,7 @@ textarea{min-height:70px}
 .calw span{font-size:12px;color:var(--mute);padding:4px 0}
 .calg{touch-action:none;user-select:none;-webkit-user-select:none;row-gap:4px}
 .calg button{font:inherit;font-size:15px;height:42px;border:0;background:none;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
-.calg .out{color:var(--mute);opacity:.45}.calg .we{color:var(--warn)}.calg .today{font-weight:900;text-decoration:underline}
+.calg .out{color:var(--mute);opacity:.45}.calg .we{color:var(--we)}.calg .today{font-weight:900;text-decoration:underline}
 .calg .in{background:var(--soft);color:var(--brand)}.calg .s{border-radius:12px 0 0 12px}.calg .e{border-radius:0 12px 12px 0}.calg .s.e{border-radius:12px}
 .calg .s,.calg .e{background:var(--brand);color:var(--brandInk);font-weight:700}
 .calsum{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:15px}
