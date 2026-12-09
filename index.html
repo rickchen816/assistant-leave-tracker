@@ -198,6 +198,7 @@ function dateSel(key,o){o=o||{};const Y=today().getFullYear(),ys=[];for(let y=Y;
  return `<span class="dsel" data-d="${esc(key)}"><select data-p="y" aria-label="年">${opt('','年',o.y)}${ys.map(y=>opt(y,'民國'+(y-1911)+'年',o.y)).join('')}</select>
  <select data-p="m" aria-label="月">${opt('','月',o.m)}${Array.from({length:12},(_,i)=>opt(i+1,(i+1)+' 月',o.m)).join('')}</select>
  <select data-p="d" aria-label="日">${opt('','日',o.d)}${Array.from({length:31},(_,i)=>opt(i+1,(i+1)+' 日',o.d)).join('')}</select></span>`}
+function bySenior(x,y){const a=pd(x.hire),b=pd(y.hire);if(a&&b&&+a!==+b)return a-b;if(!a!==!b)return a?-1:1;return x.name.localeCompare(y.name,'zh-Hant')}
 const ACT=()=>S.staff.filter(a=>a.status!=='離職');
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
@@ -206,7 +207,7 @@ let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
 function apply(all){S.clinics=all.clinics||[];
- S.staff=(all.staff||[]).map(a=>({...a,status:a.status||'在職',left:a.left||'',note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));
+ S.staff=(all.staff||[]).map(a=>({...a,status:a.status||'在職',left:a.left||'',note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));S.staff.sort(bySenior);
  S.leaves=(all.leaves||[]).map(l=>({...l,start:pd(l.start),end:pd(l.end)||pd(l.start)})).filter(l=>l.start);
  S.err=null;S.synced=new Date();store.set('leaveData',JSON.stringify(all));store.set('leaveAt',String(Date.now()))}
 async function api(action,data){
