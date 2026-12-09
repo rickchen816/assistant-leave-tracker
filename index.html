@@ -340,7 +340,7 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
 ${(()=>{const gone=S.staff.filter(a=>a.status==='離職');if(!gone.length)return '';const k='c:__left';
  return `<details class="card grp" data-k="${k}" ${S.open.has(k)?'open':''}><summary><b>已離職</b><span class="hint" style="margin:0">${gone.length} 位，資料保留中</span></summary>${gone.map(a=>`<div class="rec"><div class="t">${esc(a.name)}</div><div class="d">${esc(cOf(a))}・到職 ${esc(ymd(pd(a.hire)))}${a.left?'・離職 '+esc(a.left):''}</div>
  <span style="grid-row:1/3;grid-column:2;display:flex;gap:6px"><button class="btn ghost sm" type="button" data-back2="${esc(a.id)}">恢復在職</button><button class="btn danger sm" type="button" data-delstaff="${esc(a.id)}">刪除</button></span></div>`).join('')}</details>`})()}
- ${dialog()}
+ ${dialog()}${S.block?`<div class="mask"><div class="dlg" role="alertdialog" aria-modal="true"><h2 style="margin:0 0 8px;color:var(--warn)">${esc(S.block.t)}</h2><p style="margin:0 0 16px">${esc(S.block.m)}</p><button class="btn" style="width:100%" type="button" data-blockok>知道了</button></div></div>`:''}
  <p class="hint">「離職」會保留所有資料，總覽和請假頁不再顯示；在「已離職」裡可以恢復或永久刪除。永久刪除時，請假紀錄也會一起刪除。診所底下還有助理時不能刪，請先把助理移到別間或刪除。</p>`}
 function rulesView(){return `<h2>假別說明</h2><div class="card"><table class="stack"><thead><tr><th>假別</th><th>一年上限</th><th>薪資</th></tr></thead><tbody>
  ${TYPES.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td>${esc(t.info)}</td><td>${esc(t.pay)}</td></tr>`).join('')}</tbody></table></div>
@@ -386,7 +386,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.half){S.form.half=t.dataset.half;if(t.dataset.half!=='全天')S.form.end=S.form.start;S.form.auto=true;render()}
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
  else if(t.dataset.hc!=null&&t.matches('[data-hc]')){S.hopen=S.hopen===t.dataset.hc?'':t.dataset.hc;render();if(S.hopen)t.scrollIntoView({block:'nearest'})}
- else if(t.dataset.delclinic&&!S.busy)armDelete(t,()=>delClinic(t.dataset.delclinic));
+ else if(t.dataset.delclinic&&!S.busy){const c=S.clinics.find(x=>x.id===t.dataset.delclinic),all=c?S.staff.filter(a=>a.clinic===c.name):[],gone=all.filter(a=>a.status==='離職').length;
+  if(c&&all.length){S.block={t:'不可刪除「'+c.name+'」',m:`這間診所還有 ${all.length} 位助理${gone?'（含已離職 '+gone+' 位）':''}：${all.map(a=>a.name).join('、')}。請先把他們移到別間診所或刪除，診所裡沒有助理後才可以刪除。`};render()}
+  else armDelete(t,()=>delClinic(t.dataset.delclinic))}
+ else if(t.hasAttribute('data-blockok')){S.block=null;render()}
  else if(t.dataset.dlg){S.dlg=t.dataset.dlg;S.dlgDate=null;render()}
  else if(t.hasAttribute('data-dlgclose')&&(t===e.target||t.matches('button'))){S.dlg=null;render()}
  else if(t.dataset.resign&&!S.busy){const box=document.querySelector('[data-d="left"]'),d=dbuild(dread(box));if(!d||d==='bad'){toast('離職日期不正確');return}resign(t.dataset.resign,d)}
