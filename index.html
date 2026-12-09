@@ -48,6 +48,12 @@ header .btn{background:rgba(255,255,255,.18);color:inherit}
 .big{grid-row:1/3;grid-column:2;text-align:right}
 .big b{font-size:40px;line-height:1;color:var(--brand);font-weight:900;font-variant-numeric:tabular-nums}
 .big small{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+.clin{margin-bottom:10px}
+.clinb{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;padding:0 18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer;text-align:left}
+.clinb small{font-size:14px;font-weight:500;color:var(--mute);margin-left:4px}
+.clinb i{font-style:normal;font-size:24px;line-height:1;color:var(--brand);width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--soft)}
+.clin.open .clinb{background:var(--brand);color:var(--brandInk);border-color:var(--brand)}.clin.open .clinb small{color:inherit;opacity:.85}.clin.open .clinb i{background:rgba(255,255,255,.2);color:inherit}
+.clinbody{padding-top:10px}.clinb:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .ins{grid-column:1/3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ins span{background:var(--soft);border-radius:10px;padding:6px 8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}.ins small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
 .bar{grid-column:1/3;height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
@@ -193,7 +199,7 @@ function dateSel(key,o){o=o||{};const Y=today().getFullYear(),ys=[];for(let y=Y;
 const ACT=()=>S.staff.filter(a=>a.status!=='離職');
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
-const S={month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
+const S={hopen:'',month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
 let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
@@ -233,10 +239,10 @@ function card(a){const q=annual(a);if(!q)return '';const pct=q.total?Math.min(10
    <div class="barlab"><span>已休 ${dz(q.used)} / 共 ${dz(q.total)}</span><span>${q.s?ymd(q.s)+' ～ '+ymd(q.e):'未滿 6 個月，尚無特休'}</span></div></div>`}
 function clinicOpts(sel,withEmpty){return (withEmpty?'<option value="">請選擇診所</option>':'')+S.clinics.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join('')}
 function home(){if(!ACT().length)return `<h2>總覽</h2><div class="card empty">還沒有助理。<br><br><button class="btn" data-go="staff" type="button">新增第一位助理</button></div>`;
- const names=clinicNames();if(S.cf&&!names.includes(S.cf))S.cf='';
- const chips=`<div class="chips" style="margin-bottom:12px">${['',...names].map(n=>`<button type="button" class="btn ghost sm ${S.cf===n?'on':''}" data-cf="${esc(n)}">${n?esc(n):'全部'}</button>`).join('')}</div>`;
- return `<h2>總覽</h2>`+chips+names.filter(n=>!S.cf||n===S.cf).map(n=>{const list=ACT().filter(a=>cOf(a)===n);
-  return `<h3 style="font-size:15px;color:var(--mute);margin:18px 0 8px">${esc(n)}（${list.length} 位）</h3>`+(list.length?list.map(card).join(''):'<p class="hint">這間診所還沒有助理</p>')}).join('')}
+ const names=clinicNames();
+ return `<h2>總覽</h2>`+names.map(n=>{const list=ACT().filter(a=>cOf(a)===n),open=S.hopen===n;
+  return `<div class="clin${open?' open':''}"><button type="button" class="clinb" data-hc="${esc(n)}" aria-expanded="${open}"><span>${esc(n)}<small>（${list.length} 位）</small></span><i aria-hidden="true">${open?'－':'＋'}</i></button>
+  ${open?`<div class="clinbody">${list.length?list.map(card).join(''):'<p class="hint">這間診所還沒有助理</p>'}</div>`:''}</div>`}).join('')}
 function usedIn(aid,y){const o={};S.leaves.filter(l=>l.aid===aid&&l.start.getFullYear()===y).forEach(l=>o[l.type]=(o[l.type]||0)+l.days);return o}
 function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;return home()}
  const q=annual(a),inM=l=>!S.month||l.start.getMonth()+1===S.month;
@@ -377,7 +383,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.cal){const f=S.form,[y,m]=(f.cal||f.start.slice(0,7)).split('-').map(Number),d=new Date(y,m-1+(+t.dataset.cal),1);f.cal=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
  else if(t.dataset.half){S.form.half=t.dataset.half;if(t.dataset.half!=='全天')S.form.end=S.form.start;S.form.auto=true;render()}
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
- else if(t.dataset.cf!=null&&t.matches('[data-cf]')){S.cf=t.dataset.cf;render()}
+ else if(t.dataset.hc!=null&&t.matches('[data-hc]')){S.hopen=S.hopen===t.dataset.hc?'':t.dataset.hc;render();if(S.hopen)t.scrollIntoView({block:'nearest'})}
  else if(t.dataset.delclinic&&!S.busy)armDelete(t,()=>delClinic(t.dataset.delclinic));
  else if(t.dataset.dlg){S.dlg=t.dataset.dlg;S.dlgDate=null;render()}
  else if(t.hasAttribute('data-dlgclose')&&(t===e.target||t.matches('button'))){S.dlg=null;render()}
