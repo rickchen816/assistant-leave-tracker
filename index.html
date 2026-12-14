@@ -223,6 +223,13 @@ function insHint(c){return c?`依 115 年分級表：勞保 ${c.lg.toLocaleStrin
 const depSel=(attr,v)=>`<select ${attr}>${['本人','本人＋1 眷口','本人＋2 眷口','本人＋3 眷口'].map((l,i)=>`<option value="${i}" ${String(+v||0)===String(i)?'selected':''}>${l}</option>`).join('')}</select>`;
 function insFill(box){const g=box.querySelector('[data-ins=grade]'),d=box.querySelector('[data-ins=dep]'),c=insCalc(g&&g.value,d&&d.value),h=box.querySelector('[data-ins=hint]');
  if(c){const l=box.querySelector('[data-ins=labor]'),z=box.querySelector('[data-ins=health]');if(l)l.value=c.labor;if(z)z.value=c.health}if(h)h.textContent=insHint(c);return c}
+function diffStaff(a,o){const d={},S2=v=>String(v??'').trim();
+ if(o.hire&&o.hire!==S2(a.hire))d.hire=o.hire;
+ if(S2(o.over)!==S2(a.over))d.over=o.over;
+ if(['grade','labor','health'].some(k=>S2(money(o[k]))!==S2(money(a[k])))){d.grade=money(o.grade);d.labor=money(o.labor);d.health=money(o.health)}
+ if((+o.dep||0)!==(+a.dep||0))d.dep=+o.dep||0;
+ if(S2(o.note)!==S2(a.note))d.note=o.note||'';
+ return d}
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={hopen:'',month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -405,7 +412,7 @@ function addStaff(){const f=S.sf||{};f.hire=dbuild(f.hp);if(f.hire==='bad'){toas
 function addClinic(){const n=(S.cn||'').trim();if(!n){toast('請輸入診所名稱');return}act('addClinic',{name:n},'已新增診所 '+n,()=>{S.cn=''})}
 const delClinic=id=>act('delClinic',{id},'已刪除診所');
 const setClinic=(id,name)=>act('setStaff',{id,clinic:name},'已移到 '+name);
-const setOver=(id,o)=>act('setStaff',{id,hire:o.hire,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),dep:+o.dep||0,note:o.note||''},'已更新');
+const setOver=(id,o)=>{const a=S.staff.find(x=>x.id===id);if(!a)return;const d=diffStaff(a,o);if(!Object.keys(d).length){toast('沒有變更');return}act('setStaff',{id,...d},'已更新：'+Object.keys(d).map(k=>({hire:'到職日',over:'特休天數',grade:'勞健保',labor:'',health:'',dep:'眷口數',note:'備註'})[k]).filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i).join('、'))};
 const delLeave=id=>act('delLeave',{id},'已刪除這筆請假');
 const delStaff=id=>act('delStaff',{id},'已刪除助理',()=>{S.dlg=null});
 const resign=(id,d)=>act('setStaff',{id,status:'離職',left:d},'已設為離職，資料保留',()=>{S.dlg=null});
