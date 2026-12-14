@@ -64,6 +64,7 @@ label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink)}
 textarea{min-height:70px}
 .dsel{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:6px}.dsel select{padding:8px 6px}
+.edit select{min-height:38px;margin-top:2px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three label{font-size:13px}
 .cal{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--card)}
 .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.calh .btn{min-width:44px;font-size:20px}
@@ -211,6 +212,16 @@ function bySenior(x,y){const a=pd(x.hire),b=pd(y.hire);if(a&&b&&+a!==+b)return a
 const ACT=()=>S.staff.filter(a=>a.status!=='離職');
 const md=d=>(d.getMonth()+1)+'月'+d.getDate()+'日';
 const dzs=n=>fmt(n)+'天'+fmt(n*2)+'診';
+/* 115 年（2026）勞保投保薪資分級表、健保投保金額分級表 */
+const LGR=[29500,31800,33300,34800,36300,38200,40100,42000,43900,45800];
+const HGR=[29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000,156400,162800,169200,175600,182000,189500,197000,204500,212000,219500,228200,236900,245600,254300,263000,273000,283000,293000,303000,313000];
+const gradeOf=(v,T)=>T.find(g=>g>=v)||T[T.length-1];
+function insCalc(v,dep){v=+v;if(!(v>0))return null;const lg=gradeOf(v,LGR),hg=gradeOf(v,HGR),n=Math.min(3,Math.max(0,+dep||0));
+ const labor=Math.round(lg*0.115*0.2)+Math.round(lg*0.01*0.2),one=Math.round(hg*0.0517*0.3);return {lg,hg,n,labor,one,health:one*(1+n)}}
+function insHint(c){return c?`依 115 年分級表：勞保 ${c.lg.toLocaleString('en-US')} 級 → $${c.labor}；健保 ${c.hg.toLocaleString('en-US')} 級 → $${c.one}${c.n?' × '+(1+c.n)+' 人＝$'+c.health:''}`:'輸入投保級距（或月薪），勞保、健保自付會自動帶入'}
+const depSel=(attr,v)=>`<select ${attr}>${['本人','本人＋1 眷口','本人＋2 眷口','本人＋3 眷口'].map((l,i)=>`<option value="${i}" ${String(+v||0)===String(i)?'selected':''}>${l}</option>`).join('')}</select>`;
+function insFill(box){const g=box.querySelector('[data-ins=grade]'),d=box.querySelector('[data-ins=dep]'),c=insCalc(g&&g.value,d&&d.value),h=box.querySelector('[data-ins=hint]');
+ if(c){const l=box.querySelector('[data-ins=labor]'),z=box.querySelector('[data-ins=health]');if(l)l.value=c.labor;if(z)z.value=c.health}if(h)h.textContent=insHint(c);return c}
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={hopen:'',month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -218,7 +229,7 @@ let PASS=store.get('leavePass');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
 function errText(e){return (e&&e.message)||'連線發生問題，請檢查網路後再試。'}
 function apply(all){S.clinics=all.clinics||[];
- S.staff=(all.staff||[]).map(a=>({...a,status:a.status||'在職',left:a.left||'',note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));S.staff.sort(bySenior);
+ S.staff=(all.staff||[]).map(a=>({...a,dep:+a.dep||0,status:a.status||'在職',left:a.left||'',note:a.note||'',grade:money(a.grade),labor:money(a.labor),health:money(a.health),over:(a.over??'').toString().trim(),clinic:(a.clinic||'').trim()}));S.staff.sort(bySenior);
  S.leaves=(all.leaves||[]).map(l=>({...l,start:pd(l.start),end:pd(l.end)||pd(l.start)})).filter(l=>l.start);
  S.err=null;S.synced=new Date();store.set('leaveData',JSON.stringify(all));store.set('leaveAt',String(Date.now()))}
 async function api(action,data){
@@ -345,17 +356,21 @@ function staffView(){const f=S.sf||{};const names=clinicNames();
  <label for="sn">姓名</label><input id="sn" required maxlength="20" value="${esc(f.name||'')}">
  <label>到職日期</label>${dateSel('new',f.hp)}
  <label for="so">特休天數（空白＝依勞基法自動計算）</label><input type="number" id="so" inputmode="decimal" step="0.5" min="0" value="${esc(f.over||'')}">
- <div class="three"><div><label for="sg">投保級距</label><input type="number" id="sg" inputmode="numeric" min="0" placeholder="29500" value="${esc(f.grade??'')}"></div>
- <div><label for="sl">勞保自付</label><input type="number" id="sl" inputmode="numeric" min="0" value="${esc(f.labor??'')}"></div>
- <div><label for="sz">健保自付</label><input type="number" id="sz" inputmode="numeric" min="0" value="${esc(f.health??'')}"></div></div>
+ <div class="insbox" data-insbox="new"><div class="two"><div><label for="sg">投保級距（或月薪）</label><input type="number" id="sg" data-ins="grade" inputmode="numeric" min="0" placeholder="例 38200" value="${esc(f.grade??'')}"></div>
+ <div><label for="sdp">健保投保人數</label>${depSel('id="sdp" data-ins="dep"',f.dep)}</div></div>
+ <div class="two"><div><label for="sl">勞保自付</label><input type="number" id="sl" data-ins="labor" inputmode="numeric" min="0" value="${esc(f.labor??'')}"></div>
+ <div><label for="sz">健保自付</label><input type="number" id="sz" data-ins="health" inputmode="numeric" min="0" value="${esc(f.health??'')}"></div></div>
+ <div class="hint" data-ins="hint">${esc(insHint(insCalc(f.grade,f.dep)))}</div></div>
  <label for="sk">備註（可不填）</label><textarea id="sk" maxlength="3000" rows="6" style="min-height:140px;line-height:1.6">${esc(f.note||'')}</textarea>
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy?'disabled':''}>新增並同步</button></form>
  ${names.map(n=>{const list=ACT().filter(a=>cOf(a)===n);if(!list.length)return '';const k='c:'+n;return `<details class="card grp" data-k="${esc(k)}" ${S.open.has(k)?'open':''}><summary><b>${esc(n)}</b><span class="hint" style="margin:0">${list.length} 位助理</span></summary>${list.map(a=>{const q=annual(a),ka='s:'+a.id;return `<details class="person" data-k="${esc(ka)}" ${S.open.has(ka)?'open':''}><summary><span class="t">${esc(a.name)}</span><span class="d">到職 ${esc(ymd(pd(a.hire)))}・特休 ${dz(q.total)}${a.over!==''?'（手動）':'（依法）'}</span></summary>
  <div class="pbody"><label>所屬診所<select data-mv="${esc(a.id)}" aria-label="變更診所">${cOf(a)===NOC?'<option value="">未分類</option>':''}${clinicOpts(a.clinic)}</select></label>
- <span class="edit" data-row="${esc(a.id)}"><label class="full">到職日期${dateSel('edit',dparts(a.hire))}</label><label>特休天數<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
- <label>投保級距<input type="number" min="0" inputmode="numeric" data-ef="grade" value="${esc(a.grade)}"></label>
- <label>勞保自付<input type="number" min="0" inputmode="numeric" data-ef="labor" value="${esc(a.labor)}"></label>
- <label>健保自付<input type="number" min="0" inputmode="numeric" data-ef="health" value="${esc(a.health)}"></label>
+ <span class="edit" data-row="${esc(a.id)}" data-insbox="${esc(a.id)}"><label class="full">到職日期${dateSel('edit',dparts(a.hire))}</label><label class="full">特休天數（空白＝依法自動）<input type="number" step="0.5" min="0" inputmode="decimal" placeholder="依法" data-ef="over" value="${esc(a.over)}"></label>
+ <label>投保級距（或月薪）<input type="number" min="0" inputmode="numeric" data-ef="grade" data-ins="grade" value="${esc(a.grade)}"></label>
+ <label>健保投保人數${depSel('data-ef="dep" data-ins="dep"',a.dep)}</label>
+ <label>勞保自付<input type="number" min="0" inputmode="numeric" data-ef="labor" data-ins="labor" value="${esc(a.labor)}"></label>
+ <label>健保自付<input type="number" min="0" inputmode="numeric" data-ef="health" data-ins="health" value="${esc(a.health)}"></label>
+ <span class="hint full" data-ins="hint" style="margin:0">${esc(insHint(insCalc(a.grade,a.dep)))}</span>
  <label class="full">備註<textarea data-ef="note" maxlength="3000" rows="7">${esc(a.note||'')}</textarea></label></span>
  <div class="acts"><button class="btn" type="button" data-ov="${esc(a.id)}">儲存</button><button class="btn danger" type="button" data-dlg="${esc(a.id)}">離職／刪除</button></div></div></details>`}).join('')}</details>`}).join('')||'<div class="card empty">還沒有助理</div>'}
 ${(()=>{const gone=S.staff.filter(a=>a.status==='離職');if(!gone.length)return '';const k='c:__left';
@@ -385,11 +400,11 @@ function addLeave(){const f=S.form,a=S.staff.find(x=>x.id===f.aid);const d=parse
  const end=f.end||f.start;f.half=halfOf(f.sess||sessOf(f.half));if(conflicts(f).length){toast('這些日期和診次已經請過假，不能重複登記');return}if(pd(end)<pd(f.start)){toast('結束日期不能早於開始日期');return}
  act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||''},`已登記：${a.name} ${f.type} ${dz(d)}`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
 function addStaff(){const f=S.sf||{};f.hire=dbuild(f.hp);if(f.hire==='bad'){toast('到職日期不存在，請確認年月日');return}if(!f.clinic){toast('請先選擇診所');return}if(!f.name||!pd(f.hire)){toast('請填姓名和到職日期');return}
- act('addStaff',{name:f.name.trim(),hire:f.hire,over:f.over??'',clinic:f.clinic,grade:money(f.grade),labor:money(f.labor),health:money(f.health),note:f.note||''},'已新增 '+f.name,()=>{S.sf={clinic:f.clinic}})}
+ act('addStaff',{name:f.name.trim(),hire:f.hire,over:f.over??'',clinic:f.clinic,grade:money(f.grade),labor:money(f.labor),health:money(f.health),dep:+f.dep||0,note:f.note||''},'已新增 '+f.name,()=>{S.sf={clinic:f.clinic}})}
 function addClinic(){const n=(S.cn||'').trim();if(!n){toast('請輸入診所名稱');return}act('addClinic',{name:n},'已新增診所 '+n,()=>{S.cn=''})}
 const delClinic=id=>act('delClinic',{id},'已刪除診所');
 const setClinic=(id,name)=>act('setStaff',{id,clinic:name},'已移到 '+name);
-const setOver=(id,o)=>act('setStaff',{id,hire:o.hire,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),note:o.note||''},'已更新');
+const setOver=(id,o)=>act('setStaff',{id,hire:o.hire,over:o.over,grade:money(o.grade),labor:money(o.labor),health:money(o.health),dep:+o.dep||0,note:o.note||''},'已更新');
 const delLeave=id=>act('delLeave',{id},'已刪除這筆請假');
 const delStaff=id=>act('delStaff',{id},'已刪除助理',()=>{S.dlg=null});
 const resign=(id,d)=>act('setStaff',{id,status:'離職',left:d},'已設為離職，資料保留',()=>{S.dlg=null});
@@ -445,6 +460,8 @@ document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.
  else if(id==='fe'){f.end=v;f.auto=true}else if(id==='fd'){f.days=v;f.auto=false}else return;render()});
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;S.sf=S.sf||{};
  if(id==='fw')S.form.why=v;else if(id==='cn')S.cn=v;else if(id==='sn')S.sf.name=v;else if(id==='sh')S.sf.hire=v;else if(id==='so')S.sf.over=v;else if(id==='sg')S.sf.grade=v;else if(id==='sl')S.sf.labor=v;else if(id==='sz')S.sf.health=v;else if(id==='sk')S.sf.note=v;else if(id==='fd'){S.form.days=v;S.form.auto=false}});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.ins;if(k!=='grade'&&k!=='dep')return;const box=e.target.closest('[data-insbox]');if(!box)return;const c=insFill(box);
+ if(box.dataset.insbox==='new'){S.sf=S.sf||{};S.sf.grade=box.querySelector('[data-ins=grade]').value;S.sf.dep=box.querySelector('[data-ins=dep]').value;if(c){S.sf.labor=c.labor;S.sf.health=c.health}}},true);
 document.addEventListener('submit',e=>{e.preventDefault();if(S.busy)return;if(e.target.id==='leaveForm')addLeave();else if(e.target.id==='clinicForm')addClinic();
  else if(e.target.id==='loginForm'){const b=e.target.querySelector('button');b.disabled=true;b.textContent='驗證中…';PASS=$('#pw').value.trim();store.set('leavePass',PASS);load()}else if(e.target.id==='staffForm')addStaff()});
 
