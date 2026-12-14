@@ -105,6 +105,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .rec .btn{grid-row:1/3;grid-column:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip{border:0;font-family:inherit;cursor:pointer}.chip.sel{outline:2px solid currentColor;outline-offset:1px}
 .chip.w{background:var(--warnBg);color:var(--warn)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -255,8 +256,8 @@ function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;
  const mc=Array.from({length:12},(_,i)=>yl.filter(l=>l.start.getMonth()===i).length);
  const per=S.year+' 年'+(S.month?' '+S.month+' 月':'');
  const years=[...new Set([today().getFullYear(),...S.leaves.filter(l=>l.aid===a.id).map(l=>l.start.getFullYear())])].sort((x,y)=>y-x);
- const recs=yl.filter(inM).sort((x,y)=>y.start-x.start);
- const chips=Object.keys(u).map(k=>{const t=TYPES.find(x=>x.n===k);const over=!S.month&&t&&t.lim&&u[k]>t.lim;return `<span class="chip${over?' w':''}">${esc(k)} ${dz(u[k])}${!S.month&&t&&t.lim?' / '+t.lim+' 天':''}</span>`}).join('')||'<span class="hint">這段期間沒有請假紀錄</span>';
+ if(S.tf&&!u[S.tf])S.tf='';const recs=yl.filter(inM).filter(l=>!S.tf||l.type===S.tf).sort((x,y)=>y.start-x.start);
+ const chips=Object.keys(u).map(k=>{const t=TYPES.find(x=>x.n===k);const over=!S.month&&t&&t.lim&&u[k]>t.lim;return `<button type="button" class="chip${over?' w':''}${S.tf===k?' sel':''}" data-tf="${esc(k)}" aria-pressed="${S.tf===k}">${esc(k)} ${dz(u[k])}${!S.month&&t&&t.lim?' / '+t.lim+' 天':''}</button>`}).join('')||'<span class="hint">這段期間沒有請假紀錄</span>';
  return `<button class="back" data-back type="button">‹ 回總覽</button>
  <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="margin:0">${esc(a.name)}</h2><div class="hint">${esc(cOf(a))}・年資 ${tenure(q.m)}・到職 ${esc(ymd(pd(a.hire)))}</div></div>
  <div class="big" style="grid-row:auto"><b>${fmt(q.left)}</b><small>特休剩餘天數<br>＝${fmt(q.left*2)} 診</small></div></div>
@@ -266,8 +267,8 @@ function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;
  ${(()=>{const hs=history(a);if(!hs.length)return '';return `<div class="card"><b>歷年特休</b><div class="hint">從 2026 年開始記錄，更早的期間不列入。</div>${hs.map(x=>{const left=x.days-x.used;return `<div class="rec"><div class="t">${ymd(x.s)} ～ ${ymd(x.e)}${x.cur?'（本期）':''}</div>
  <div class="d">應有 ${dz(x.days)}・已休 ${dz(x.used)}・剩 ${dz(left)}</div>${!x.cur&&left>0?`<span class="chip w" style="grid-row:1/3;grid-column:2">未休 ${dz(left)}</span>`:''}</div>${!x.cur&&left>0?`<div class="hint" style="color:var(--warn)">這期已結束，未休的 ${dz(left)}依法要發給工資，或雙方協商延到下一期。</div>`:''}`}).join('')}</div>`})()}
  <div class="card"><div class="yr"><b>請假統計</b><select id="yearSel">${years.map(y=>`<option ${y===S.year?'selected':''}>${y}</option>`).join('')}</select>
- <select id="monthSel" aria-label="月份"><option value="0">全年</option>${mc.map((c,i)=>`<option value="${i+1}" ${S.month===i+1?'selected':''}>${i+1} 月${c?'（'+c+' 筆）':''}</option>`).join('')}</select></div><div class="chips">${chips}</div></div>
- <div class="card"><b>請假紀錄（${per}）</b>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${dz(l.days)}</div>
+ <select id="monthSel" aria-label="月份"><option value="0">全年</option>${mc.map((c,i)=>`<option value="${i+1}" ${S.month===i+1?'selected':''}>${i+1} 月${c?'（'+c+' 筆）':''}</option>`).join('')}</select></div><div class="chips">${chips}</div>${Object.keys(u).length?'<div class="hint" style="margin:0">點假別可以只看那一種的紀錄</div>':''}</div>
+ <div class="card recs-anchor" style="scroll-margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>請假紀錄（${per}${S.tf?'・'+esc(S.tf):''}）</b>${S.tf?'<button type="button" class="btn ghost sm" data-tf="">顯示全部</button>':''}</div>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${dz(l.days)}</div>
  <div class="d">${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''}（${esc(sessLabel(l.half))}）${l.why?'・'+esc(l.why):''}</div>
  <button class="btn danger sm" data-delleave="${esc(l.id)}" type="button">刪除</button></div>`).join(''):'<p class="empty">沒有紀錄</p>'}</div>`}
 const SESS=['早','午','晚'],NODATE=['特休折現','特休補登'];
@@ -391,12 +392,13 @@ function armDelete(btn,fn){if(btn.dataset.arm){fn();return}btn.dataset.arm='1';b
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-dlgclose]');if(!t)return;
  if(t.dataset.tab)go(t.dataset.tab);
  else if(t.dataset.go)go(t.dataset.go);
- else if(t.dataset.open!=null&&!t.matches('button')){S.detail=t.dataset.open;S.month=0;render();window.scrollTo(0,0)}
+ else if(t.dataset.open!=null&&!t.matches('button')){S.detail=t.dataset.open;S.month=0;S.tf='';render();window.scrollTo(0,0)}
  else if(t.hasAttribute('data-back')){S.detail=null;render()}
  else if(t.dataset.addfor){S.form={aid:t.dataset.addfor};go('add')}
  else if(t.dataset.cal){const f=S.form,[y,m]=(f.cal||f.start.slice(0,7)).split('-').map(Number),d=new Date(y,m-1+(+t.dataset.cal),1);f.cal=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
  else if(t.dataset.sess){const f=S.form,x=t.dataset.sess;let a=f.sess||sessOf(f.half);a=a.includes(x)?a.filter(y=>y!==x):[...a,x];if(!a.length){toast('至少要選一個診次');return}f.sess=SESS.filter(y=>a.includes(y));f.half=halfOf(f.sess);f.auto=true;render()}
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
+ else if(t.dataset.tf!=null&&t.matches('[data-tf]')){S.tf=S.tf===t.dataset.tf?'':t.dataset.tf;render();if(S.tf){const r=document.querySelector('.recs-anchor');r&&r.scrollIntoView({behavior:'smooth',block:'start'})}}
  else if(t.dataset.hc!=null&&t.matches('[data-hc]')){S.hopen=S.hopen===t.dataset.hc?'':t.dataset.hc;render();if(S.hopen)t.scrollIntoView({block:'nearest'})}
  else if(t.dataset.delclinic&&!S.busy){const c=S.clinics.find(x=>x.id===t.dataset.delclinic),all=c?S.staff.filter(a=>a.clinic===c.name):[],gone=all.filter(a=>a.status==='離職').length;
   if(c&&all.length){S.block={t:'不可刪除「'+c.name+'」',m:`這間診所還有 ${all.length} 位助理${gone?'（含已離職 '+gone+' 位）':''}：${all.map(a=>a.name).join('、')}。請先把他們移到別間診所或刪除，診所裡沒有助理後才可以刪除。`};render()}
