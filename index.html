@@ -105,6 +105,10 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 .rec .btn{grid-row:1/3;grid-column:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.tl{list-style:none;margin:0 0 12px;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
+.tl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;padding:6px 10px;border-radius:8px;align-items:center}
+.tl li:nth-child(odd){background:var(--soft)}.tld em{font-style:normal;font-size:12px;color:var(--brand);margin-left:6px}
+.tlu{white-space:nowrap}.tlr{white-space:nowrap;color:var(--mute)}.tlr.neg{color:var(--warn);font-weight:700}
 .chip{border:0;font-family:inherit;cursor:pointer}.chip.sel{outline:2px solid currentColor;outline-offset:1px}
 .chip.w{background:var(--warnBg);color:var(--warn)}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -185,10 +189,12 @@ function annual(a){const h=pd(a.hire),t=today();if(!h)return null;const m=months
  return {m,s,e,law,total,used,left:total-used}}
 function history(a){const h=pd(a.hire),t=today();if(!h)return [];const m=months(h,t),out=[];
  const add=(s,e,days,cur)=>{const end=new Date(e);end.setDate(end.getDate()-1);
-  const used=S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=end).reduce((x,l)=>x+l.days,0);out.push({s,e:end,days,used,cur})};
+  const items=S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=end).sort((x,y)=>x.start-y.start||x.end-y.end);
+  const used=items.reduce((x,l)=>x+l.days,0);out.push({s,e:end,days,used,cur,items})};
  if(m>=6)add(addM(h,6),addM(h,12),3,m<12);
  for(let k=1;k<=Math.floor(m/12);k++)add(addM(h,12*k),addM(h,12*k+12),legal(12*k),k===Math.floor(m/12));
  const c=out.find(x=>x.cur);if(c&&a.over!==''&&!isNaN(+a.over))c.days=+a.over;
+ out.forEach(x=>{let r=x.days;x.items=x.items.map(l=>{r-=l.days;return {l,left:r}})});
  return out.filter(x=>x.e>=new Date(2026,0,1)).reverse()}
 const money=v=>{const n=parseFloat(String(v??'').replace(/[,$\s]/g,''));return isNaN(n)?'':n};
 const ntd=v=>v===''||v==null?'—':'$'+Number(v).toLocaleString('en-US');
@@ -203,6 +209,8 @@ function dateSel(key,o){o=o||{};const Y=today().getFullYear(),ys=[];for(let y=Y;
  <select data-p="d" aria-label="日">${opt('','日',o.d)}${Array.from({length:31},(_,i)=>opt(i+1,(i+1)+' 日',o.d)).join('')}</select></span>`}
 function bySenior(x,y){const a=pd(x.hire),b=pd(y.hire);if(a&&b&&+a!==+b)return a-b;if(!a!==!b)return a?-1:1;return x.name.localeCompare(y.name,'zh-Hant')}
 const ACT=()=>S.staff.filter(a=>a.status!=='離職');
+const md=d=>(d.getMonth()+1)+'月'+d.getDate()+'日';
+const dzs=n=>fmt(n)+'天'+fmt(n*2)+'診';
 const tenure=m=>m<0?'尚未到職':Math.floor(m/12)+' 年 '+(m%12)+' 個月';
 const fmt=n=>(Math.round(n*10)/10).toString();
 const S={hopen:'',month:0,open:new Set(),clinics:[],staff:[],cf:'',leaves:[],tab:'home',detail:null,year:today().getFullYear(),busy:false,form:{},err:null};
@@ -265,7 +273,7 @@ function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;
  <button class="btn" style="width:100%;margin-top:12px" data-addfor="${esc(a.id)}" type="button">＋ 幫 ${esc(a.name)} 登記請假</button></div>
  ${a.note?`<div class="card"><b>備註</b><p style="white-space:pre-wrap;margin:8px 0 0;font-size:15px">${esc(a.note)}</p></div>`:''}
  ${(()=>{const hs=history(a);if(!hs.length)return '';return `<div class="card"><b>歷年特休</b><div class="hint">從 2026 年開始記錄，更早的期間不列入。</div>${hs.map(x=>{const left=x.days-x.used;return `<div class="rec"><div class="t">${ymd(x.s)} ～ ${ymd(x.e)}${x.cur?'（本期）':''}</div>
- <div class="d">應有 ${dz(x.days)}・已休 ${dz(x.used)}・剩 ${dz(left)}</div>${!x.cur&&left>0?`<span class="chip w" style="grid-row:1/3;grid-column:2">未休 ${dz(left)}</span>`:''}</div>${!x.cur&&left>0?`<div class="hint" style="color:var(--warn)">這期已結束，未休的 ${dz(left)}依法要發給工資，或雙方協商延到下一期。</div>`:''}`}).join('')}</div>`})()}
+ <div class="d">應有 ${dz(x.days)}・已休 ${dz(x.used)}・剩 ${dz(left)}</div>${!x.cur&&left>0?`<span class="chip w" style="grid-row:1/3;grid-column:2">未休 ${dz(left)}</span>`:''}</div>${x.items.length?`<ol class="tl">${x.items.map(({l,left:r})=>`<li><span class="tld">${md(l.start)}${+l.end!==+l.start?'～'+md(l.end):''}${l.type!=='特別休假'?`<em>${esc(l.type)}</em>`:''}</span><span class="tlu">${dzs(l.days)}</span><span class="tlr${r<0?' neg':''}">剩餘${dzs(r)}</span></li>`).join('')}</ol>`:'<p class="hint" style="margin:0 0 10px">這期還沒有請特休</p>'}${!x.cur&&left>0?`<div class="hint" style="color:var(--warn)">這期已結束，未休的 ${dz(left)}依法要發給工資，或雙方協商延到下一期。</div>`:''}`}).join('')}</div>`})()}
  <div class="card"><div class="yr"><b>請假統計</b><select id="yearSel">${years.map(y=>`<option ${y===S.year?'selected':''}>${y}</option>`).join('')}</select>
  <select id="monthSel" aria-label="月份"><option value="0">全年</option>${mc.map((c,i)=>`<option value="${i+1}" ${S.month===i+1?'selected':''}>${i+1} 月${c?'（'+c+' 筆）':''}</option>`).join('')}</select></div><div class="chips">${chips}</div>${Object.keys(u).length?'<div class="hint" style="margin:0">點假別可以只看那一種的紀錄</div>':''}</div>
  <div class="card recs-anchor" style="scroll-margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>請假紀錄（${per}${S.tf?'・'+esc(S.tf):''}）</b>${S.tf?'<button type="button" class="btn ghost sm" data-tf="">顯示全部</button>':''}</div>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${dz(l.days)}</div>
