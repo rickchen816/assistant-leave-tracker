@@ -182,13 +182,14 @@ function legal(m){return m<6?0:m<12?3:m<24?7:m<36?10:m<60?14:m<120?15:Math.min(3
 const ISAL=t=>t==='特別休假'||t==='特休折現'||t==='特休預借'||t==='特休補登';
 function effDate(a,l){if(l.type!=='特休預借')return l.start;const h=pd(a.hire);if(!h)return l.start;
  let c=addM(h,6);if(c>l.start)return c;for(let k=1;k<200;k++){c=addM(h,12*k);if(c>l.start)return c}return l.start}
-function annual(a){const h=pd(a.hire),t=today();if(!h)return null;const m=months(h,t);let s=null,e=null;
+function asOf(a){const l=a.status==='離職'&&pd(a.left);return l&&l<today()?l:today()}
+function annual(a,at){const h=pd(a.hire),t=at||asOf(a);if(!h)return null;const m=months(h,t);let s=null,e=null;
  if(m>=6&&m<12){s=addM(h,6);e=addM(h,12)}else if(m>=12){s=addM(h,12*Math.floor(m/12));e=addM(s,12)}
  if(e)e.setDate(e.getDate()-1);
  const law=legal(m),total=a.over!==''&&!isNaN(+a.over)?+a.over:law;
  const used=s?S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=e).reduce((x,l)=>x+l.days,0):0;
  return {m,s,e,law,total,used,left:total-used}}
-function history(a){const h=pd(a.hire),t=today();if(!h)return [];const m=months(h,t),out=[];
+function history(a,at){const h=pd(a.hire),t=at||asOf(a);if(!h)return [];const m=months(h,t),out=[];
  const add=(s,e,days,cur)=>{const end=new Date(e);end.setDate(end.getDate()-1);
   const items=S.leaves.filter(l=>l.aid===a.id&&ISAL(l.type)&&effDate(a,l)>=s&&effDate(a,l)<=end).sort((x,y)=>x.start-y.start||x.end-y.end);
   const used=items.reduce((x,l)=>x+l.days,0);out.push({s,e:end,days,used,cur,items})};
@@ -336,12 +337,12 @@ function addView(){if(!ACT().length)return `<h2>登記請假</h2><div class="car
  ${w.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
  ${cf.length?`<div class="warn" style="background:var(--warn);color:#fff"><b>不能登記：這些日期和診次已經請過假</b>${cf.map(l=>`<div>・${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''} ${esc(l.type)}（${esc(sessLabel(l.half))}）</div>`).join('')}<div style="margin-top:4px">請改日期或診次，或先到該助理的請假紀錄刪除舊的那筆。</div></div>`:''}
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy||cf.length?'disabled':''}>送出並同步到試算表</button></form>`}
-function dialog(){const a=S.dlg&&S.staff.find(x=>x.id===S.dlg);if(!a)return '';const q=annual(a);
+function dialog(){const a=S.dlg&&S.staff.find(x=>x.id===S.dlg);if(!a)return '';const ld=pd(dbuild(S.dlgDate||dparts(ymd(today()))))||today(),q=annual(a,ld<today()?ld:today());
  return `<div class="mask" data-dlgclose><div class="dlg" role="dialog" aria-modal="true" aria-label="處理 ${esc(a.name)}">
  <h2 style="margin:0 0 4px">${esc(a.name)} 要怎麼處理？</h2><p class="hint" style="margin:0 0 12px">${esc(cOf(a))}・到職 ${esc(ymd(pd(a.hire)))}</p>
  <div class="opt on"><b>離職，保留資料（建議）</b><span class="hint" style="margin:4px 0 8px;display:block">不再出現在總覽和請假頁，請假紀錄和備註都保留，之後可以恢復。</span>
  <label style="margin:0 0 4px;font-size:13px">離職日期</label>${dateSel('left',S.dlgDate||dparts(ymd(today())))}
- ${q&&q.s&&q.left>0?`<div class="warn" style="margin-top:10px">本期特休還剩 ${dz(q.left)}，依法離職時要結算工資。</div>`:''}
+ ${q&&q.s&&q.left>0?`<div class="warn" style="margin-top:10px">到離職日（${ymd(ld)}）本期特休還剩 ${dz(q.left)}，依法離職時要結算工資。</div>`:q&&!q.s?`<div class="note" style="margin-top:10px">到離職日（${ymd(ld)}）年資 ${tenure(q.m)}，未滿 6 個月，依法沒有特休，不用結算。</div>`:''}
  <button class="btn" style="width:100%;margin-top:12px" type="button" data-resign="${esc(a.id)}" ${S.busy?'disabled':''}>確定離職，保留資料</button></div>
  <div class="opt"><b>刪除這位助理的所有資料</b><span class="hint" style="margin:4px 0 8px;display:block">助理資料和所有請假紀錄都會從試算表刪除，無法復原。</span>
  <button class="btn danger" style="width:100%" type="button" data-delstaff="${esc(a.id)}" ${S.busy?'disabled':''}>刪除所有資料</button></div>
@@ -449,7 +450,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.
  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)}
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
- if(e.target.closest('[data-d="left"]')){S.dlgDate=dread(e.target.closest('.dsel'));return}
+ if(e.target.closest('[data-d="left"]')){S.dlgDate=dread(e.target.closest('.dsel'));render();return}
  if(e.target.closest('[data-d="new"]')){S.sf=S.sf||{};S.sf.hp=dread(e.target.closest('.dsel'));return}
  if(id==='yearSel'){S.year=+v;render();return}
  if(id==='monthSel'){S.month=+v;render();return}
