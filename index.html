@@ -145,6 +145,7 @@ const store={get(k){try{return localStorage.getItem(k)||''}catch(_){return ''}},
 const TYPES=[
  {n:'特別休假',lim:null,pay:'全薪',info:'依年資 3～30 天（週年制）'},
  {n:'事假',lim:14,pay:'不給薪',info:'一年 14 天（家庭照顧假併入計算）'},
+ {n:'特許事假',lim:null,pay:'不給薪',info:'事假已請滿 14 天、特休也已休完，雙方約定再請的事假；不計入事假 14 天'},
  {n:'家庭照顧假',lim:7,pay:'不給薪',info:'一年 7 天（56 小時），併入事假；不得扣全勤'},
  {n:'普通傷病假',lim:30,pay:'30 天內半薪',info:'未住院一年 30 天；一年未超過 10 天不得不利處分'},
  {n:'生理假',lim:null,month:1,pay:'半薪',info:'每月 1 天；全年前 3 天不併入病假'},
@@ -277,6 +278,7 @@ function checks(f){const out=[],a=S.staff.find(x=>x.id===f.aid);if(!a||!f.type)r
  if(f.type==='事假'||f.type==='家庭照顧假'){const tot=(u['事假']||0)+(u['家庭照顧假']||0)+d;if(tot>14)out.push(`事假＋家庭照顧假合計 ${dz(tot)}，超過事假上限 14 天。`)}
  if(f.type==='生理假'){const n=S.leaves.filter(l=>l.aid===a.id&&l.type==='生理假'&&l.start.getFullYear()===y&&l.start.getMonth()===s.getMonth()).reduce((x,l)=>x+l.days,0);if(n+d>1)out.push('生理假每月以 1 天為限。');
   const yr=(u['生理假']||0)+d;if(yr>3)out.push(`生理假全年已 ${dz(yr)}，超過 3 天的部分要併入病假計算。`)}
+ if(f.type==='特許事假'){const used=(u['事假']||0)+(u['家庭照顧假']||0),q=annual(a);if(used<14)out.push(`條件未符合：${y} 年事假（含家庭照顧假）只請了 ${dz(used)}，還沒滿 14 天，請先用一般事假。`);if(q&&q.s&&q.left>0)out.push(`條件未符合：本期特休還剩 ${dz(q.left)}，請先用特休。`)}
  if(f.type==='曠職'){const n=S.leaves.filter(l=>l.aid===a.id&&l.type==='曠職'&&l.start.getFullYear()===y&&l.start.getMonth()===s.getMonth()).reduce((x,l)=>x+l.days,0)+d;if(n>=6)out.push(`本月曠職累計 ${dz(n)}，已達勞基法第 12 條「一個月內曠職 6 日」。`);else if(d>=3)out.push('連續曠職 3 日以上，已達勞基法第 12 條規定。')}
  if(f.half!=='全天'&&f.end&&f.end!==f.start)out.push('半天假只能選同一天。');
  return out}
