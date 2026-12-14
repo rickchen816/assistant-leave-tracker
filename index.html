@@ -76,7 +76,7 @@ textarea{min-height:70px}
 .calg .s,.calg .e{background:var(--brand);color:var(--brandInk);font-weight:700}
 .calsum{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:15px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button{padding:0 4px;font-size:14px}
 .chips .on,.seg .on{background:var(--brand);color:var(--brandInk)}
 .hint{font-size:13px;color:var(--mute);margin-top:6px}
 .warn{background:var(--warnBg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}
@@ -157,6 +157,7 @@ const TYPES=[
  {n:'陪產檢及陪產假',lim:7,pay:'全薪',info:'7 天'},
  {n:'公假',lim:null,pay:'全薪',info:'依實際需要'},
  {n:'公傷病假',lim:null,pay:'全薪（職災補償）',info:'依實際需要'},
+ {n:'曠職',lim:null,pay:'不給薪',info:'無正當理由未出勤；連續曠職 3 日或一個月內累計 6 日，雇主得不經預告終止契約（勞基法第 12 條）'},
  {n:'補休',lim:null,pay:'—',info:'依加班換得時數'},
  {n:'特休補登',lim:null,pay:'全薪',info:'以前已休、但忘了日期的特休；日期會自動帶該期第一天，天數直接填總數'},
  {n:'特休預借',lim:null,pay:'全薪',info:'提早請下一期的特休，算進下一期已休'},
@@ -276,6 +277,7 @@ function checks(f){const out=[],a=S.staff.find(x=>x.id===f.aid);if(!a||!f.type)r
  if(f.type==='事假'||f.type==='家庭照顧假'){const tot=(u['事假']||0)+(u['家庭照顧假']||0)+d;if(tot>14)out.push(`事假＋家庭照顧假合計 ${dz(tot)}，超過事假上限 14 天。`)}
  if(f.type==='生理假'){const n=S.leaves.filter(l=>l.aid===a.id&&l.type==='生理假'&&l.start.getFullYear()===y&&l.start.getMonth()===s.getMonth()).reduce((x,l)=>x+l.days,0);if(n+d>1)out.push('生理假每月以 1 天為限。');
   const yr=(u['生理假']||0)+d;if(yr>3)out.push(`生理假全年已 ${dz(yr)}，超過 3 天的部分要併入病假計算。`)}
+ if(f.type==='曠職'){const n=S.leaves.filter(l=>l.aid===a.id&&l.type==='曠職'&&l.start.getFullYear()===y&&l.start.getMonth()===s.getMonth()).reduce((x,l)=>x+l.days,0)+d;if(n>=6)out.push(`本月曠職累計 ${dz(n)}，已達勞基法第 12 條「一個月內曠職 6 日」。`);else if(d>=3)out.push('連續曠職 3 日以上，已達勞基法第 12 條規定。')}
  if(f.half!=='全天'&&f.end&&f.end!==f.start)out.push('半天假只能選同一天。');
  return out}
 function calendar(f){const m=f.cal||f.start.slice(0,7),[y,mo]=m.split('-').map(Number),first=new Date(y,mo-1,1),start=new Date(y,mo-1,1-first.getDay());
@@ -298,7 +300,7 @@ function addView(){if(!ACT().length)return `<h2>登記請假</h2><div class="car
  <label for="fa">助理</label><select id="fa">${pool.map(a=>`<option value="${esc(a.id)}" ${a.id===f.aid?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
  <label for="ft">假別</label><select id="ft">${TYPES.map(x=>`<option ${x.n===f.type?'selected':''}>${esc(x.n)}</option>`).join('')}</select>
  <div class="hint">${t?esc(t.info+'・'+t.pay):''}</div>
- <label>時段</label><div class="seg">${['全天','上午','下午'].map(h=>`<button type="button" class="btn ghost ${f.half===h?'on':''}" data-half="${h}">${h==='全天'?'整天':h+'半天'}</button>`).join('')}</div>
+ <label>時段</label><div class="seg">${['全天','上午','下午','晚上'].map(h=>`<button type="button" class="btn ghost ${f.half===h?'on':''}" data-half="${h}">${h==='全天'?'整天':h+'半天'}</button>`).join('')}</div>
  <label>請假日期</label>${calendar(f)}
  <label for="fd">天數</label><input type="number" id="fd" inputmode="decimal" step="0.5" min="0.5" value="${esc(f.days)}">
  <div class="hint">＝ <b>${fmt((+f.days||0)*2)} 診</b>（1 天＝2 診）。自動照日期算（含假日），遇到休診日可以自己改，以 0.5 天（1 診）為單位。</div>
