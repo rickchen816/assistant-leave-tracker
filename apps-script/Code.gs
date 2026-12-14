@@ -76,8 +76,14 @@ const ACTIONS = {
     const s = find_(SH.staff, d.aid);
     const days = Number(d.days);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.start || '') || !(days > 0)) throw new Error('請確認日期與天數');
-    const end = d.half === '全天' ? (d.end || d.start) : d.start;
+    const end = d.end || d.start;
     if (end < d.start) throw new Error('結束日期不能早於開始日期');
+    const NODATE = ['特休折現', '特休補登'];
+    if (NODATE.indexOf(d.type) < 0) {
+      const mine = sess_(d.half);
+      const hit = listAll_().leaves.filter(l => l.aid === String(d.aid) && NODATE.indexOf(l.type) < 0 && l.start <= end && l.end >= d.start && sess_(l.half).some(x => mine.indexOf(x) >= 0));
+      if (hit.length) throw new Error('這些日期和診次已經請過假，不能重複登記：' + hit.map(l => l.start + ' ' + l.type).join('、'));
+    }
     const sh = sheet_(SH.leave), row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, 10).setValues([["'" + uid_('L'), "'" + d.aid, s.vals[1], d.start, end, clean_(d.type), clean_(d.half) || '全天', days, clean_(d.why), "'" + now_()]]);
   },
@@ -102,6 +108,15 @@ function find_(n, id) {
   const v = sheet_(n).getDataRange().getValues();
   for (let i = 1; i < v.length; i++) if (String(v[i][0]) === String(id)) return { row: i + 1, vals: v[i] };
   throw new Error('找不到這筆資料，可能已被刪除，請重新整理');
+}
+function sess_(h) {
+  h = String(h || '全天');
+  if (h === '全天') return ['早', '午'];
+  if (h === '上午') return ['早'];
+  if (h === '下午') return ['午'];
+  if (h === '晚上') return ['晚'];
+  const r = ['早', '午', '晚'].filter(x => h.indexOf(x) >= 0);
+  return r.length ? r : ['早', '午'];
 }
 function num_(v) { if (v === '' || v == null) return ''; const n = Number(String(v).replace(/[,$\s]/g, '')); return isNaN(n) ? '' : n; }
 function note_(s) { s = String(s == null ? '' : s).trim().slice(0, 3000); return s ? "'" + s : ''; }
