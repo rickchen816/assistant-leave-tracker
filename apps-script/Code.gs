@@ -20,6 +20,7 @@ function doPost(e) {
   const me = auth_(req);
   if (!me) return out_({ ok: false, error: 'bad_pass' });
   if (req.action === 'list') return out_(reply_(me, {}));
+  if (req.action === 'getProof') { try { return out_(Object.assign({ ok: true }, getProof_(me, req.data || {}))); } catch (err) { return out_({ ok: false, error: String(err.message || err) }); } }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -65,7 +66,7 @@ function guard_(me, action, d) {
   if (action === 'addStaff') cs = [d.clinic];
   if (action === 'setStaff' || action === 'delStaff') { cs = [staffClinic(d.id)]; if ('clinic' in d) cs.push(d.clinic); }
   if (action === 'addLeave') cs = [staffClinic(d.aid)];
-  if (action === 'delLeave') cs = [staffClinic(String(find_(SH.leave, d.id).vals[1]))];
+  if (action === 'delLeave' || action === 'addProof' || action === 'delProof') cs = [staffClinic(String(find_(SH.leave, d.id).vals[1]))];
   if (cs.some(c => !ok(c))) throw new Error('你沒有這間診所的權限');
 }
 function reply_(me, extra) {
@@ -155,11 +156,26 @@ const ACTIONS = {
       if (hit.length) throw new Error('這些日期和診次已經請過假，不能重複登記：' + hit.map(l => l.start + ' ' + l.type).join('、'));
     }
     const sh = sheet_(SH.leave), row = sh.getLastRow() + 1;
-    sh.getRange(row, 1, 1, 10).setValues([["'" + uid_('L'), "'" + d.aid, s.vals[1], d.start, end, clean_(d.type), clean_(d.half) || '全天', days, clean_(d.why), "'" + now_()]]);
+    const pf = saveProofs_(d.proofs, s.vals[1], d.start, d.type);
+    sh.getRange(row, 1, 1, 11).setValues([["'" + uid_('L'), "'" + d.aid, s.vals[1], d.start, end, clean_(d.type), clean_(d.half) || '全天', days, clean_(d.why), "'" + now_(), pf.length ? JSON.stringify(pf) : '']]);
   },
   delLeave: d => {
     const r = find_(SH.leave, d.id);
+    proofsOf_(r.vals).forEach(p => trash_(p.id));
     sheet_(SH.leave).deleteRow(r.row);
+  },
+  addProof: d => {
+    const r = find_(SH.leave, d.id), list = proofsOf_(r.vals);
+    if (list.length + (d.proofs || []).length > 6) throw new Error('每筆最多 6 張證明');
+    const add = saveProofs_(d.proofs, r.vals[2], dayStr_(r.vals[3]), r.vals[5]);
+    sheet_(SH.leave).getRange(r.row, 11).setValue(JSON.stringify(list.concat(add)));
+    if ('why' in d) sheet_(SH.leave).getRange(r.row, 9).setValue(clean_(d.why));
+  },
+  delProof: d => {
+    const r = find_(SH.leave, d.id), list = proofsOf_(r.vals), keep = list.filter(p => p.id !== d.fid);
+    if (keep.length === list.length) throw new Error('找不到這張照片');
+    trash_(d.fid);
+    sheet_(SH.leave).getRange(r.row, 11).setValue(keep.length ? JSON.stringify(keep) : '');
   },
   addAdmin: d => {
     const user = clean_(d.user), pass = String(d.pass || '');
@@ -188,10 +204,45 @@ function listAll_() {
   return {
     clinics: rows_(SH.clinic).map(r => ({ id: String(r[0]), name: String(r[1]) })),
     staff: rows_(SH.staff).map(r => ({ id: String(r[0]), name: String(r[1]), hire: day(r[2]), over: r[3] === '' ? '' : String(r[3]), clinic: String(r[6] || ''), grade: r[7] === '' || r[7] == null ? '' : Number(r[7]), labor: r[8] === '' || r[8] == null ? '' : Number(r[8]), health: r[9] === '' || r[9] == null ? '' : Number(r[9]), note: String(r[10] || ''), status: String(r[4] || '在職'), left: day(r[11]), dep: Number(r[12]) || 0 })),
-    leaves: rows_(SH.leave).map(r => ({ id: String(r[0]), aid: String(r[1]), name: String(r[2]), start: day(r[3]), end: day(r[4]) || day(r[3]), type: String(r[5]), half: String(r[6] || '全天'), days: Number(r[7]) || 0, why: String(r[8] || '') }))
+    leaves: rows_(SH.leave).map(r => ({ id: String(r[0]), aid: String(r[1]), name: String(r[2]), start: day(r[3]), end: day(r[4]) || day(r[3]), type: String(r[5]), half: String(r[6] || '全天'), days: Number(r[7]) || 0, why: String(r[8] || ''), proofs: proofsOf_(r).map(p => ({ id: p.id, t: p.t })) }))
   };
 }
 
+/* ---------- 請假證明（存在擁有者的雲端硬碟，不公開） ---------- */
+function proofFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PROOF_FOLDER');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder('助理請假證明');
+  props.setProperty('PROOF_FOLDER', f.getId());
+  return f;
+}
+function proofsOf_(row) { try { const v = JSON.parse(String(row[10] || '[]')); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function saveProofs_(proofs, name, start, type) {
+  if (!Array.isArray(proofs) || !proofs.length) return [];
+  if (proofs.length > 6) throw new Error('每筆最多 6 張證明');
+  const folder = proofFolder_();
+  return proofs.map((p, i) => {
+    const data = String(p.data || '');
+    if (!data || data.length > 8000000) throw new Error('照片太大或格式錯誤');
+    const blob = Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', name + '_' + start + '_' + type + '_' + now_().replace(/\D/g, '') + '_' + (i + 1) + '.jpg');
+    const file = folder.createFile(blob);
+    const t = String(p.thumb || '');
+    return { id: file.getId(), t: /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length < 12000 ? t : '' };
+  });
+}
+function trash_(id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
+function getProof_(me, d) {
+  const v = sheet_(SH.leave).getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    if (!proofsOf_(v[i]).some(p => p.id === d.fid)) continue;
+    if (me.clinics) { const c = String(find_(SH.staff, String(v[i][1])).vals[6] || ''); if (me.clinics.indexOf(c) < 0) throw new Error('你沒有這間診所的權限'); }
+    const b = DriveApp.getFileById(d.fid).getBlob();
+    return { mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+  }
+  throw new Error('找不到這張照片');
+}
+function dayStr_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || ''); }
 function sheet_(n) { const s = SpreadsheetApp.getActive().getSheetByName(n); if (!s) throw new Error('找不到分頁：' + n); return s; }
 function rows_(n) { const v = sheet_(n).getDataRange().getValues(); return v.slice(1).filter(r => r[0] !== '' && r[1] !== ''); }
 function find_(n, id) {

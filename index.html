@@ -106,6 +106,14 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 @media(min-width:600px){.mask{align-items:center}}
 .cks{display:flex;flex-wrap:wrap;gap:6px 14px}.cks label{display:flex;align-items:center;gap:6px;font-weight:500;font-size:15px;margin:4px 0;color:var(--ink)}.cks input{width:20px;height:20px;min-height:0}
 .rec .btn{grid-row:1/3;grid-column:2}
+.rec .rb{grid-row:1/4;grid-column:2;display:flex;gap:6px;align-items:center}.rec .rb .btn{grid-row:auto}
+.pfs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px;grid-column:1}
+.pft{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mute);padding:0;cursor:pointer;font-family:inherit}
+.pft img{width:100%;height:100%;object-fit:cover;display:block}
+.pfx{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer}
+.pfbtns{display:flex;gap:8px;margin-top:6px}.pfbtns .btn{flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pvd{max-width:640px}.pvimg{position:relative;min-height:200px;display:grid;place-items:center;background:var(--soft);border-radius:12px;overflow:hidden}.pvimg img{max-width:100%;max-height:70vh;display:block}
+.pvload{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:4px 10px;border-radius:999px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
 .tl{list-style:none;margin:0 0 12px;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
@@ -302,7 +310,27 @@ function detail(){const a=S.staff.find(x=>x.id===S.detail);if(!a){S.detail=null;
  <select id="monthSel" aria-label="月份"><option value="0">全年</option>${mc.map((c,i)=>`<option value="${i+1}" ${S.month===i+1?'selected':''}>${i+1} 月${c?'（'+c+' 筆）':''}</option>`).join('')}</select></div><div class="chips">${chips}</div>${Object.keys(u).length?'<div class="hint" style="margin:0">點假別可以只看那一種的紀錄</div>':''}</div>
  <div class="card recs-anchor" style="scroll-margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>請假紀錄（${per}${S.tf?'・'+esc(S.tf):''}）</b>${S.tf?'<button type="button" class="btn ghost sm" data-tf="">顯示全部</button>':''}</div>${recs.length?recs.map(l=>`<div class="rec"><div class="t">${esc(l.type)}・${dz(l.days)}</div>
  <div class="d">${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''}（${esc(sessLabel(l.half))}）${l.why?'・'+esc(l.why):''}</div>
- ${CAN()?`<button class="btn danger sm" data-delleave="${esc(l.id)}" type="button">刪除</button>`:''}</div>`).join(''):'<p class="empty">沒有紀錄</p>'}</div>`}
+ ${(l.proofs||[]).length?`<div class="pfs">${l.proofs.map((p,i)=>`<button type="button" class="pft" data-pv="${esc(p.id)}" data-lid="${esc(l.id)}">${okThumb(p.t)?`<img src="${p.t}" alt="證明 ${i+1}">`:'證明'}</button>`).join('')}</div>`:''}
+ ${CAN()?`<span class="rb"><button class="btn ghost sm" data-edleave="${esc(l.id)}" type="button">編輯</button><button class="btn danger sm" data-delleave="${esc(l.id)}" type="button">刪除</button></span>`:''}</div>`).join(''):'<p class="empty">沒有紀錄</p>'}</div>${pfModal()}`}
+function pfModal(){
+ if(S.pv){const l=S.leaves.find(x=>x.id===S.pv.lid),p=l&&(l.proofs||[]).find(x=>x.id===S.pv.fid);if(!p){S.pv=null;return ''}
+  const src=S.pv.full||(okThumb(p.t)?p.t:'');
+  return `<div class="mask" data-pvclose><div class="dlg pvd" role="dialog" aria-modal="true" aria-label="請假證明"><div class="pvimg">${src?`<img src="${src}" alt="請假證明">`:''}${S.pv.full?'':`<span class="pvload">${S.pv.err?esc(S.pv.err):'載入原圖中…'}</span>`}</div>
+  <div class="hint" style="margin:8px 0">${esc(l.name)}・${esc(l.type)}・${ymd(l.start)}</div>
+  <div class="acts">${CAN()?`<button class="btn danger" type="button" data-pvdel="${esc(p.id)}" ${S.busy?'disabled':''}>刪除這張</button>`:''}<button class="btn ghost" type="button" data-pvclose>關閉</button></div></div></div>`}
+ if(S.pe){const l=S.leaves.find(x=>x.id===S.pe.lid);if(!l){S.pe=null;return ''}const cur=l.proofs||[];
+  return `<div class="mask"><div class="dlg" role="dialog" aria-modal="true" aria-label="編輯請假"><h2 style="margin:0 0 4px">編輯請假</h2><p class="hint" style="margin:0 0 10px">${esc(l.type)}・${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''}・${dz(l.days)}</p>
+  <label for="pew">事由</label><input id="pew" maxlength="80" value="${esc(S.pe.why??l.why??'')}">
+  <label>已上傳的證明（${cur.length}）</label>${cur.length?`<div class="pfs">${cur.map((p,i)=>`<span class="pft">${okThumb(p.t)?`<img src="${p.t}" alt="證明 ${i+1}">`:'證明'}<button type="button" class="pfx" data-pedel="${esc(p.id)}" aria-label="刪除這張">×</button></span>`).join('')}</div>`:'<p class="hint" style="margin:0">還沒有證明</p>'}
+  <label>新增證明</label>${pfThumbs(S.pe.add,'rmpe')}${cur.length+S.pe.add.length<6?pfPick('edit'):'<p class="hint">每筆最多 6 張</p>'}
+  <div class="acts" style="margin-top:16px"><button class="btn" type="button" data-pesave ${S.busy?'disabled':''}>${S.busy?'上傳中…':'儲存'}</button><button class="btn ghost" type="button" data-peclose>取消</button></div></div></div>`}
+ return ''}
+const NEEDPF=['普通傷病假','公傷病假','婚假','喪假(父母/配偶)','喪假(祖父母/子女/配偶父母)','喪假(曾祖父母/兄弟姊妹/配偶祖父母)','產假','產檢假','陪產檢及陪產假','公假'];
+const okThumb=t=>/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(t||''));
+function shrink(img,max,q){const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function prepPhoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const full=shrink(img,1600,0.8);let th=shrink(img,120,0.55);if(th.length>11000)th=shrink(img,80,0.5);URL.revokeObjectURL(u);ok({data:full.split(',')[1],thumb:th})}catch(e){no(e)}};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('這個檔案無法讀取，請換一張照片'))};img.src=u})}
+const pfPick=tgt=>`<div class="pfbtns"><label class="btn ghost"><input type="file" accept="image/*" capture="environment" data-pf="${tgt}" hidden>拍照</label><label class="btn ghost"><input type="file" accept="image/*" multiple data-pf="${tgt}" hidden>從相簿選</label></div>`;
+const pfThumbs=(list,rm)=>list.length?`<div class="pfs">${list.map((p,i)=>`<span class="pft">${okThumb(p.thumb)?`<img src="${p.thumb}" alt="證明 ${i+1}">`:'證明'}<button type="button" class="pfx" data-${rm}="${i}" aria-label="移除這張">×</button></span>`).join('')}</div>`:'';
 const SESS=['早','午','晚'],NODATE=['特休折現','特休補登'];
 function sessOf(h){h=String(h||'全天');if(h==='全天')return ['早','午'];if(h==='上午')return ['早'];if(h==='下午')return ['午'];if(h==='晚上')return ['晚'];const r=SESS.filter(x=>h.includes(x));return r.length?r:['早','午']}
 function halfOf(a){a=SESS.filter(x=>a.includes(x));return a.join('')==='早午'?'全天':a.join('')}
@@ -346,6 +374,8 @@ function addView(){if(!ACT().length)return `<h2>登記請假</h2><div class="car
  <label for="fd">天數</label><input type="number" id="fd" inputmode="decimal" step="0.5" min="0.5" value="${esc(f.days)}">
  <div class="hint">＝ <b>${fmt((+f.days||0)*2)} 診</b>（1 天＝2 診）。自動照日期算（含假日），遇到休診日可以自己改，以 0.5 天（1 診）為單位。</div>
  <label for="fw">事由（可不填）</label><input id="fw" value="${esc(f.why||'')}" maxlength="80">
+ <label>請假證明（可不附，之後也能補）</label>${NEEDPF.includes(f.type)?'<div class="hint" style="margin:0 0 6px">這個假別通常要附證明，例如診斷書、喜帖、訃聞。沒有也可以先登記。</div>':''}
+ ${pfThumbs(f.proofs||[],'rmp')}${(f.proofs||[]).length<6?pfPick('form'):''}
  ${w.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
  ${cf.length?`<div class="warn" style="background:var(--warn);color:#fff"><b>不能登記：這些日期和診次已經請過假</b>${cf.map(l=>`<div>・${ymd(l.start)}${+l.end!==+l.start?' ～ '+ymd(l.end):''} ${esc(l.type)}（${esc(sessLabel(l.half))}）</div>`).join('')}<div style="margin-top:4px">請改日期或診次，或先到該助理的請假紀錄刪除舊的那筆。</div></div>`:''}
  <button class="btn" style="width:100%;margin-top:16px" type="submit" ${S.busy||cf.length?'disabled':''}>送出並同步到試算表</button></form>`}
@@ -430,7 +460,7 @@ function go(tab){S.tab=tab;if(tab!=='home')S.detail=null;render();window.scrollT
 function addLeave(){const f=S.form,a=S.staff.find(x=>x.id===f.aid);const d=parseFloat(f.days);
  if(!a||!pd(f.start)||!(d>0)){toast('請確認助理、日期與天數');return}
  const end=f.end||f.start;f.half=halfOf(f.sess||sessOf(f.half));if(conflicts(f).length){toast('這些日期和診次已經請過假，不能重複登記');return}if(pd(end)<pd(f.start)){toast('結束日期不能早於開始日期');return}
- act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||''},`已登記：${a.name} ${f.type} ${dz(d)}`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
+ act('addLeave',{aid:a.id,start:f.start,end,type:f.type,half:f.half,days:d,why:f.why||'',proofs:(f.proofs||[]).map(p=>({data:p.data,thumb:p.thumb}))},`已登記：${a.name} ${f.type} ${dz(d)}`,()=>{S.form={aid:a.id};S.tab='home';S.detail=a.id})}
 function addStaff(){const f=S.sf||{};f.hire=dbuild(f.hp);if(f.hire==='bad'){toast('到職日期不存在，請確認年月日');return}if(!f.clinic){toast('請先選擇診所');return}if(!f.name||!pd(f.hire)){toast('請填姓名和到職日期');return}
  act('addStaff',{name:f.name.trim(),hire:f.hire,over:f.over??'',clinic:f.clinic,grade:money(f.grade),labor:money(f.labor),health:money(f.health),dep:+f.dep||0,note:f.note||''},'已新增 '+f.name,()=>{S.sf={clinic:f.clinic}})}
 function addClinic(){const n=(S.cn||'').trim();if(!n){toast('請輸入診所名稱');return}act('addClinic',{name:n},'已新增診所 '+n,()=>{S.cn=''})}
@@ -446,7 +476,7 @@ const restore=id=>act('setStaff',{id,status:'在職',left:''},'已恢復在職')
 function armDelete(btn,fn){if(btn.dataset.arm){fn();return}btn.dataset.arm='1';btn.textContent='確定刪除？';btn.classList.remove('sm');
  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.arm;btn.textContent='刪除';btn.classList.add('sm')}},4000)}
 
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-dlgclose]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-dlgclose],[data-pvclose]');if(!t)return;
  if(t.dataset.tab)go(t.dataset.tab);
  else if(t.dataset.go)go(t.dataset.go);
  else if(t.dataset.open!=null&&!t.matches('button')){S.detail=t.dataset.open;S.month=0;S.tf='';render();window.scrollTo(0,0)}
@@ -454,6 +484,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.addfor){S.form={aid:t.dataset.addfor};go('add')}
  else if(t.dataset.cal){const f=S.form,[y,m]=(f.cal||f.start.slice(0,7)).split('-').map(Number),d=new Date(y,m-1+(+t.dataset.cal),1);f.cal=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
  else if(t.dataset.sess){const f=S.form,x=t.dataset.sess;let a=f.sess||sessOf(f.half);a=a.includes(x)?a.filter(y=>y!==x):[...a,x];if(!a.length){toast('至少要選一個診次');return}f.sess=SESS.filter(y=>a.includes(y));f.half=halfOf(f.sess);f.auto=true;render()}
+ else if(t.dataset.pv){S.pv={fid:t.dataset.pv,lid:t.dataset.lid};render();const k=S.pv;api('getProof',{fid:k.fid}).then(j=>{if(S.pv===k){k.full='data:'+(j.mime||'image/jpeg')+';base64,'+j.data;render()}}).catch(e=>{if(S.pv===k){k.err=errText(e);render()}})}
+ else if(t.hasAttribute('data-pvclose')&&(t===e.target||t.matches('button'))){S.pv=null;render()}
+ else if(t.dataset.pvdel&&!S.busy){const k=S.pv;armDelete(t,()=>act('delProof',{id:k.lid,fid:k.fid},'已刪除這張證明',()=>{S.pv=null}))}
+ else if(t.dataset.edleave){S.pe={lid:t.dataset.edleave,add:[]};render()}
+ else if(t.hasAttribute('data-peclose')){S.pe=null;render()}
+ else if(t.dataset.pedel&&!S.busy){const k=S.pe;armDelete(t,()=>act('delProof',{id:k.lid,fid:t.dataset.pedel},'已刪除這張證明'))}
+ else if(t.dataset.rmp!=null&&t.matches('[data-rmp]')){S.form.proofs.splice(+t.dataset.rmp,1);render()}
+ else if(t.dataset.rmpe!=null&&t.matches('[data-rmpe]')){S.pe.add.splice(+t.dataset.rmpe,1);render()}
+ else if(t.hasAttribute('data-pesave')&&!S.busy){const k=S.pe,l=S.leaves.find(x=>x.id===k.lid),why=($('#pew')||{}).value??'';const d={id:k.lid,proofs:k.add.map(p=>({data:p.data,thumb:p.thumb}))};if(why!==(l.why||''))d.why=why;if(!d.proofs.length&&!('why' in d)){S.pe=null;render();return}act('addProof',d,'已更新請假紀錄',()=>{S.pe=null})}
  else if(t.dataset.delleave&&!S.busy)armDelete(t,()=>delLeave(t.dataset.delleave));
  else if(t.dataset.tf!=null&&t.matches('[data-tf]')){S.tf=S.tf===t.dataset.tf?'':t.dataset.tf;render();if(S.tf){const r=document.querySelector('.recs-anchor');r&&r.scrollIntoView({behavior:'smooth',block:'start'})}}
  else if(t.dataset.hc!=null&&t.matches('[data-hc]')){S.hopen=S.hopen===t.dataset.hc?'':t.dataset.hc;render();if(S.hopen)t.scrollIntoView({block:'nearest'})}
@@ -486,6 +525,13 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.
   f.pick=drag.moved||drag.tap2?null:'end';f.cal=(drag.b||a).slice(0,7);drag=null;render()};
  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)}
 document.addEventListener('keydown',e=>{const t=e.target.closest('[data-open]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
+document.addEventListener('change',async e=>{const inp=e.target;if(!inp.matches||!inp.matches('input[type=file][data-pf]'))return;e.stopImmediatePropagation();
+ const files=[...inp.files];inp.value='';if(!files.length)return;const isEdit=inp.dataset.pf==='edit';
+ if(isEdit&&S.pe){const k=S.pe;k.why=($('#pew')||{}).value}
+ const tgt=isEdit?(S.pe&&S.pe.add):(S.form.proofs=S.form.proofs||[]);if(!tgt)return;
+ const room=isEdit?6-((S.leaves.find(x=>x.id===S.pe.lid)||{}).proofs||[]).length-tgt.length:6-tgt.length;
+ toast('處理照片中…');for(const f of files.slice(0,Math.max(0,room))){try{tgt.push(await prepPhoto(f))}catch(err){toast(errText(err))}}
+ if(files.length>room)toast('每筆最多 6 張證明');render()},true);
 document.addEventListener('change',e=>{const id=e.target.id,f=S.form,v=e.target.value;
  if(e.target.closest('[data-d="left"]')){S.dlgDate=dread(e.target.closest('.dsel'));render();return}
  if(e.target.closest('[data-d="new"]')){S.sf=S.sf||{};S.sf.hp=dread(e.target.closest('.dsel'));return}
