@@ -10,6 +10,12 @@ const SH = { clinic: '診所', staff: '助理名單', leave: '請假紀錄', adm
 const TZ = 'Asia/Taipei';
 const OWNER_ONLY = ['addClinic', 'delClinic', 'addAdmin', 'setAdmin', 'delAdmin'];
 
+/** 第一次使用請假證明前，在 Apps Script 上方選這個函式按「執行」，完成雲端硬碟授權。 */
+function authorizeDrive() {
+  const f = proofFolder_();
+  Logger.log('授權完成，照片會存在雲端硬碟資料夾：' + f.getName());
+}
+
 function doGet() {
   return out_({ ok: true, msg: '助理請假紀錄後端運作中' });
 }
