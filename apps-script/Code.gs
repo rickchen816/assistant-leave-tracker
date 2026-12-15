@@ -162,7 +162,7 @@ const ACTIONS = {
       if (hit.length) throw new Error('這些日期和診次已經請過假，不能重複登記：' + hit.map(l => l.start + ' ' + l.type).join('、'));
     }
     const sh = sheet_(SH.leave), row = sh.getLastRow() + 1;
-    const pf = saveProofs_(d.proofs, s.vals[1], d.start, d.type);
+    const pf = saveProofs_(d.proofs, s.vals[1], d.start, d.type, s.vals[6]);
     sh.getRange(row, 1, 1, 11).setValues([["'" + uid_('L'), "'" + d.aid, s.vals[1], d.start, end, clean_(d.type), clean_(d.half) || '全天', days, clean_(d.why), "'" + now_(), pf.length ? JSON.stringify(pf) : '']]);
   },
   delLeave: d => {
@@ -173,7 +173,7 @@ const ACTIONS = {
   addProof: d => {
     const r = find_(SH.leave, d.id), list = proofsOf_(r.vals);
     if (list.length + (d.proofs || []).length > 6) throw new Error('每筆最多 6 張證明');
-    const add = saveProofs_(d.proofs, r.vals[2], dayStr_(r.vals[3]), r.vals[5]);
+    const add = saveProofs_(d.proofs, r.vals[2], dayStr_(r.vals[3]), r.vals[5], find_(SH.staff, String(r.vals[1])).vals[6]);
     sheet_(SH.leave).getRange(r.row, 11).setValue(JSON.stringify(list.concat(add)));
     if ('why' in d) sheet_(SH.leave).getRange(r.row, 9).setValue(clean_(d.why));
   },
@@ -224,10 +224,10 @@ function proofFolder_() {
   return f;
 }
 function proofsOf_(row) { try { const v = JSON.parse(String(row[10] || '[]')); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-function saveProofs_(proofs, name, start, type) {
+function saveProofs_(proofs, name, start, type, clinic) {
   if (!Array.isArray(proofs) || !proofs.length) return [];
   if (proofs.length > 6) throw new Error('每筆最多 6 張證明');
-  const folder = proofFolder_();
+  const folder = staffFolder_(clinic, name);
   return proofs.map((p, i) => {
     const data = String(p.data || '');
     if (!data || data.length > 8000000) throw new Error('照片太大或格式錯誤');
@@ -236,6 +236,29 @@ function saveProofs_(proofs, name, start, type) {
     const t = String(p.thumb || '');
     return { id: file.getId(), t: /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length < 12000 ? t : '' };
   });
+}
+function subFolder_(parent, name) {
+  name = String(name || '未分類').replace(/[\\/]/g, '-').trim() || '未分類';
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+/** 助理請假證明 / 診所 / 助理姓名 */
+function staffFolder_(clinic, name) { return subFolder_(subFolder_(proofFolder_(), clinic), name); }
+/** 把已經上傳、還放在最外層的證明照片，搬到「診所／助理」資料夾。可在 Apps Script 選這個函式按「執行」。 */
+function organizeProofs() {
+  const root = proofFolder_(), staff = {}, v = sheet_(SH.leave).getDataRange().getValues();
+  rows_(SH.staff).forEach(r => staff[String(r[0])] = { name: String(r[1]), clinic: String(r[6] || '') });
+  let n = 0;
+  for (let i = 1; i < v.length; i++) {
+    const s = staff[String(v[i][1])] || { name: String(v[i][2]), clinic: '' };
+    proofsOf_(v[i]).forEach(p => {
+      try {
+        const f = DriveApp.getFileById(p.id), ps = f.getParents();
+        if (ps.hasNext() && ps.next().getId() === root.getId()) { f.moveTo(staffFolder_(s.clinic, s.name)); n++; }
+      } catch (e) {}
+    });
+  }
+  Logger.log('已整理 ' + n + ' 張證明照片');
 }
 function trash_(id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
 function getProof_(me, d) {
