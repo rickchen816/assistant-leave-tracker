@@ -1,12 +1,13 @@
 /**
  * 助理請假紀錄 — Google 試算表後端
  * 貼到「助理請假紀錄」試算表的 擴充功能 → Apps Script，然後部署成網頁應用程式。
- * 只需要改下面這一行：通行碼。
+ * 只需要改下面這一行：最高管理者的通行碼（登入時帳號留空，密碼填這個）。
  */
 const PASSCODE = '請改成你的通行碼';
 
-const SH = { clinic: '診所', staff: '助理名單', leave: '請假紀錄' };
+const SH = { clinic: '診所', staff: '助理名單', leave: '請假紀錄', admin: '管理員' };
 const TZ = 'Asia/Taipei';
+const OWNER_ONLY = ['addClinic', 'delClinic', 'addAdmin', 'setAdmin', 'delAdmin'];
 
 function doGet() {
   return out_({ ok: true, msg: '助理請假紀錄後端運作中' });
@@ -15,22 +16,89 @@ function doGet() {
 function doPost(e) {
   let req = {};
   try { req = JSON.parse(e.postData.contents || '{}'); } catch (err) { return out_({ ok: false, error: '資料格式錯誤' }); }
-  if (String(req.pass || '') !== String(PASSCODE)) return out_({ ok: false, error: 'bad_pass' });
-  if (req.action === 'list') return out_({ ok: true, all: listAll_() });
+  const me = auth_(req);
+  if (!me) return out_({ ok: false, error: 'bad_pass' });
+  if (req.action === 'list') return out_(reply_(me, {}));
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const fn = ACTIONS[req.action];
     if (!fn) return out_({ ok: false, error: '未知的動作' });
+    guard_(me, req.action, req.data || {});
     const res = fn(req.data || {});
     SpreadsheetApp.flush();
-    return out_(Object.assign({ ok: true }, res || {}, { all: listAll_() }));
+    return out_(reply_(me, res || {}));
   } catch (err) {
     return out_({ ok: false, error: String(err.message || err) });
   } finally {
     lock.releaseLock();
   }
 }
+
+/* ---------- 權限 ---------- */
+function auth_(req) {
+  const user = String(req.user || '').trim(), pass = String(req.pass || '');
+  if (!pass) return null;
+  if (pass === String(PASSCODE) && (!user || user === '最高管理者')) return { name: '最高管理者', role: 'owner', clinics: null };
+  if (!user) return null;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH.admin);
+  if (!sh) return null;
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) !== user) continue;
+    if (String(v[i][4]) === '停用') return null;
+    if (String(v[i][1]) !== hash_(user, pass)) return null;
+    const cl = String(v[i][3] || '全部');
+    return { name: user, role: String(v[i][2]) === '可修改' ? 'editor' : 'viewer', clinics: cl === '全部' ? null : cl.split(',').map(s => s.trim()).filter(String) };
+  }
+  return null;
+}
+function guard_(me, action, d) {
+  if (me.role === 'owner') return;
+  if (me.role === 'viewer') throw new Error('你的帳號只能查看，沒有修改權限');
+  if (OWNER_ONLY.indexOf(action) >= 0) throw new Error('只有最高管理者可以做這件事');
+  if (!me.clinics) return;
+  const ok = c => me.clinics.indexOf(String(c)) >= 0;
+  const staffClinic = id => String(find_(SH.staff, id).vals[6] || '');
+  let cs = [];
+  if (action === 'addStaff') cs = [d.clinic];
+  if (action === 'setStaff' || action === 'delStaff') { cs = [staffClinic(d.id)]; if ('clinic' in d) cs.push(d.clinic); }
+  if (action === 'addLeave') cs = [staffClinic(d.aid)];
+  if (action === 'delLeave') cs = [staffClinic(String(find_(SH.leave, d.id).vals[1]))];
+  if (cs.some(c => !ok(c))) throw new Error('你沒有這間診所的權限');
+}
+function reply_(me, extra) {
+  const all = listAll_();
+  if (me.clinics) {
+    const set = me.clinics;
+    all.clinics = all.clinics.filter(c => set.indexOf(c.name) >= 0);
+    all.staff = all.staff.filter(s => set.indexOf(s.clinic) >= 0);
+    const ids = all.staff.map(s => s.id);
+    all.leaves = all.leaves.filter(l => ids.indexOf(l.aid) >= 0);
+  }
+  const out = Object.assign({ ok: true }, extra, { all: all, me: me });
+  if (me.role === 'owner') out.admins = listAdmins_();
+  return out;
+}
+function adminSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SH.admin);
+  if (!sh) { sh = ss.insertSheet(SH.admin); sh.getRange(1, 1, 1, 6).setValues([['帳號', '密碼(加密)', '權限', '可看診所', '狀態', '建立時間']]); sh.setFrozenRows(1); }
+  return sh;
+}
+function listAdmins_() {
+  const v = adminSheet_().getDataRange().getValues();
+  return v.slice(1).filter(r => r[0] !== '').map(r => ({ user: String(r[0]), role: String(r[2]) === '可修改' ? 'editor' : 'viewer', clinics: String(r[3] || '全部'), status: String(r[4] || '啟用') }));
+}
+function findAdmin_(user) {
+  const v = adminSheet_().getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === String(user)) return i + 1;
+  return 0;
+}
+function hash_(user, pass) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'leave:' + user + ':' + pass, Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+function clinicsCell_(c) { if (!c || c === '全部' || (Array.isArray(c) && !c.length)) return '全部'; return (Array.isArray(c) ? c : String(c).split(',')).map(s => clean_(s)).filter(String).join(','); }
 
 const ACTIONS = {
   list: () => ({}),
@@ -91,6 +159,25 @@ const ACTIONS = {
   delLeave: d => {
     const r = find_(SH.leave, d.id);
     sheet_(SH.leave).deleteRow(r.row);
+  },
+  addAdmin: d => {
+    const user = clean_(d.user), pass = String(d.pass || '');
+    if (!user || user === '最高管理者') throw new Error('請輸入帳號');
+    if (pass.length < 4) throw new Error('密碼至少 4 個字');
+    if (findAdmin_(user)) throw new Error('已經有「' + user + '」這個帳號了');
+    adminSheet_().appendRow([user, hash_(user, pass), d.role === 'editor' ? '可修改' : '只能看', clinicsCell_(d.clinics), '啟用', "'" + now_()]);
+  },
+  setAdmin: d => {
+    const row = findAdmin_(d.user); if (!row) throw new Error('找不到這個帳號');
+    const sh = adminSheet_();
+    if ('role' in d) sh.getRange(row, 3).setValue(d.role === 'editor' ? '可修改' : '只能看');
+    if ('clinics' in d) sh.getRange(row, 4).setValue(clinicsCell_(d.clinics));
+    if (d.status === '啟用' || d.status === '停用') sh.getRange(row, 5).setValue(d.status);
+    if (d.pass) { if (String(d.pass).length < 4) throw new Error('密碼至少 4 個字'); sh.getRange(row, 2).setValue(hash_(String(d.user), String(d.pass))); }
+  },
+  delAdmin: d => {
+    const row = findAdmin_(d.user); if (!row) throw new Error('找不到這個帳號');
+    adminSheet_().deleteRow(row);
   }
 };
 
