@@ -256,7 +256,7 @@ function fromCache(){try{S.me=JSON.parse(store.get('leaveMe')||'null');const d=J
 async function load(){if(!PASS)return render();const had=S.staff.length||S.clinics.length;S.busy=true;setStatus(had?'更新中…':'同步中…');if(had)render();
  try{await api('list')}catch(e){S.err=errText(e)}
  S.busy=false;setStatus();render()}
-function setStatus(t){$('#status').textContent=(S.me&&PASS?(S.me.name+'（'+ROLE_L[S.me.role]+'）')+'・':'')+(t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):''));$('#logout').hidden=!PASS}
+function setStatus(t){$('#status').textContent=(S.me&&PASS?(S.me.name+(S.me.role==='viewer'?'':'（'+ROLE_L[S.me.role]+'）'))+'・':'')+(t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):''));$('#logout').hidden=!PASS}
 async function act(action,data,okMsg,after){S.busy=true;render();setStatus('寫入中…');
  try{await api(action,data);toast(okMsg);after&&after()}catch(e){toast(errText(e))}
  S.busy=false;setStatus();render()}
