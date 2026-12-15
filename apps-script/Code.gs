@@ -1,8 +1,9 @@
 /**
  * 助理請假紀錄 — Google 試算表後端
  * 貼到「助理請假紀錄」試算表的 擴充功能 → Apps Script，然後部署成網頁應用程式。
- * 只需要改下面這一行：最高管理者的通行碼（登入時帳號留空，密碼填這個）。
+ * 只需要改下面這兩行：最高管理者的帳號和密碼。
  */
+const OWNER_USER = '品中';
 const PASSCODE = '請改成你的通行碼';
 
 const SH = { clinic: '診所', staff: '助理名單', leave: '請假紀錄', admin: '管理員' };
@@ -39,8 +40,8 @@ function doPost(e) {
 function auth_(req) {
   const user = String(req.user || '').trim(), pass = String(req.pass || '');
   if (!pass) return null;
-  if (pass === String(PASSCODE) && (!user || user === '最高管理者')) return { name: '最高管理者', role: 'owner', clinics: null };
   if (!user) return null;
+  if (user === String(OWNER_USER)) return pass === String(PASSCODE) ? { name: user, role: 'owner', clinics: null } : null;
   const sh = SpreadsheetApp.getActive().getSheetByName(SH.admin);
   if (!sh) return null;
   const v = sh.getDataRange().getValues();
@@ -162,7 +163,8 @@ const ACTIONS = {
   },
   addAdmin: d => {
     const user = clean_(d.user), pass = String(d.pass || '');
-    if (!user || user === '最高管理者') throw new Error('請輸入帳號');
+    if (!user) throw new Error('請輸入帳號');
+    if (user === String(OWNER_USER)) throw new Error('這是最高管理者的帳號，請換一個');
     if (pass.length < 4) throw new Error('密碼至少 4 個字');
     if (findAdmin_(user)) throw new Error('已經有「' + user + '」這個帳號了');
     adminSheet_().appendRow([user, hash_(user, pass), d.role === 'editor' ? '可修改' : '只能看', clinicsCell_(d.clinics), '啟用', "'" + now_()]);

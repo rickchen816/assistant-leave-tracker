@@ -256,7 +256,7 @@ function fromCache(){try{S.me=JSON.parse(store.get('leaveMe')||'null');const d=J
 async function load(){if(!PASS)return render();const had=S.staff.length||S.clinics.length;S.busy=true;setStatus(had?'更新中…':'同步中…');if(had)render();
  try{await api('list')}catch(e){S.err=errText(e)}
  S.busy=false;setStatus();render()}
-function setStatus(t){$('#status').textContent=(S.me&&PASS?(S.me.role==='owner'?'最高管理者':S.me.name+'（'+ROLE_L[S.me.role]+'）')+'・':'')+(t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):''));$('#logout').hidden=!PASS}
+function setStatus(t){$('#status').textContent=(S.me&&PASS?(S.me.name+'（'+ROLE_L[S.me.role]+'）')+'・':'')+(t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):''));$('#logout').hidden=!PASS}
 async function act(action,data,okMsg,after){S.busy=true;render();setStatus('寫入中…');
  try{await api(action,data);toast(okMsg);after&&after()}catch(e){toast(errText(e))}
  S.busy=false;setStatus();render()}
@@ -362,7 +362,7 @@ function dialog(){const a=S.dlg&&S.staff.find(x=>x.id===S.dlg);if(!a)return '';c
 function adminView(){const f=S.af||{},A=S.admins||[];const cks=(sel,attr)=>`<div class="cks"><label><input type="checkbox" ${attr} value="全部" ${sel==='全部'?'checked':''}> 全部診所</label>${S.clinics.map(c=>`<label><input type="checkbox" ${attr} value="${esc(c.name)}" ${sel!=='全部'&&String(sel||'').split(',').includes(c.name)?'checked':''}> ${esc(c.name)}</label>`).join('')}</div>`;
  const roleSel=(attr,v)=>`<select ${attr}><option value="editor" ${v==='editor'?'selected':''}>可修改</option><option value="viewer" ${v!=='editor'?'selected':''}>只能看（不能改）</option></select>`;
  return `<h2>管理員權限</h2>
- <div class="note" style="margin-bottom:12px">你是<b>最高管理者</b>：登入時帳號留空，密碼用原本的通行碼。只有你能新增管理員、增刪診所。</div>
+ <div class="note" style="margin-bottom:12px">你是<b>最高管理者</b>（帳號：${esc(S.me.name)}）。只有你能新增管理員、增刪診所。最高管理者的帳號密碼要在 Google 程式（Code.gs）最上面兩行修改。</div>
  <form class="card" id="adminForm"><b>新增管理員</b>
  <label for="au">帳號（登入時輸入）</label><input id="au" required maxlength="20" placeholder="例 泰山主任" value="${esc(f.user||'')}">
  <label for="ap">密碼（至少 4 個字）</label><input id="ap" required minlength="4" autocomplete="new-password" value="${esc(f.pass||'')}">
@@ -415,7 +415,7 @@ function rulesView(){return `<h2>假別說明</h2><div class="card"><table class
  <p class="hint">依 2026 年 1 月起的勞工請假規則與性別平等工作法整理。特殊個案請再向勞工局或會計確認。</p>`}
 function render(){const v=$('#view');let h='';
  if(!PASS){v.innerHTML=`<form class="card" id="loginForm" style="margin-top:10vh"><h2 style="margin-top:0">登入</h2><p class="hint">帳號密碼請向管理者索取。登入一次後，這支手機會記住。</p>
- <label for="un">帳號</label><input id="un" autocomplete="username" placeholder="最高管理者留空" value="${esc(USER||'')}">
+ <label for="un">帳號</label><input id="un" autocomplete="username" required value="${esc(USER||'')}">
  <label for="pw">密碼</label><input id="pw" type="password" autocomplete="current-password" required>
  <button class="btn" style="width:100%;margin-top:16px" type="submit">進入</button></form>`;document.querySelector('nav').hidden=true;return}
  document.querySelector('nav').hidden=false;
