@@ -255,9 +255,10 @@ function apply(all){S.clinics=all.clinics||[];
  S.err=null;S.synced=new Date();store.set('leaveData',JSON.stringify(all));store.set('leaveAt',String(Date.now()))}
 async function api(action,data){
  if(!API.startsWith('https://'))throw new Error('尚未設定後端網址');
- let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,data,user:USER,pass:PASS})})}catch(_){throw new Error('連不上 Google，請檢查網路後再試。')}
- let j;try{j=await r.json()}catch(_){throw new Error('後端回應異常，請稍後再試。')}
- if(!j.ok){if(j.error==='bad_pass'){PASS='';store.set('leavePass','');store.set('leaveData','');S.me=null;render();throw new Error('帳號或密碼不正確，或帳號已停用')}throw new Error(j.error||'發生錯誤')}
+ const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),90000);
+ let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,data,user:USER,pass:PASS}),signal:ac&&ac.signal})}catch(e){throw new Error(e&&e.name==='AbortError'?'等了 90 秒 Google 都沒有回應，請稍後再試，或換小一點的照片。':'連不上 Google，請檢查網路後再試。')}finally{tm&&clearTimeout(tm)}
+ let j;try{j=await r.json()}catch(_){throw new Error('Google 程式回應異常：可能還沒授權雲端硬碟，或還沒部署新版本。')}
+ if(!j.ok){if(j.error==='bad_pass'){PASS='';store.set('leavePass','');store.set('leaveData','');S.me=null;render();throw new Error('帳號或密碼不正確，或帳號已停用')}throw new Error(j.error==='未知的動作'?'Google 程式還是舊版，請到 Apps Script 重新部署「新版本」。':(j.error||'發生錯誤'))}
  if(j.me){S.me=j.me;store.set('leaveMe',JSON.stringify(j.me))}if(j.admins)S.admins=j.admins;if(j.all)apply(j.all);return j}
 function warm(){if(API.startsWith('https://'))fetch(API,{mode:'no-cors'}).catch(()=>{})}
 function fromCache(){try{S.me=JSON.parse(store.get('leaveMe')||'null');const d=JSON.parse(store.get('leaveData')||'null');if(!d)return false;apply(d);S.synced=new Date(+store.get('leaveAt')||Date.now());return true}catch(_){return false}}
@@ -265,8 +266,8 @@ async function load(){if(!PASS)return render();const had=S.staff.length||S.clini
  try{await api('list')}catch(e){S.err=errText(e)}
  S.busy=false;setStatus();render()}
 function setStatus(t){$('#status').textContent=(S.me&&PASS?(S.me.name+(S.me.role==='viewer'?'':'（'+ROLE_L[S.me.role]+'）'))+'・':'')+(t||(S.err?'未同步':S.synced?'已同步 '+pad(S.synced.getHours())+':'+pad(S.synced.getMinutes()):''));$('#logout').hidden=!PASS}
-async function act(action,data,okMsg,after){S.busy=true;render();setStatus('寫入中…');
- try{await api(action,data);toast(okMsg);after&&after()}catch(e){toast(errText(e))}
+async function act(action,data,okMsg,after){S.busy=true;S.err2='';render();setStatus(data&&data.proofs&&data.proofs.length?'上傳照片中…':'寫入中…');
+ try{await api(action,data);toast(okMsg);after&&after()}catch(e){S.err2=errText(e);toast(S.err2)}
  S.busy=false;setStatus();render()}
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const stamp=()=>{const d=new Date();return "'"+ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -323,7 +324,7 @@ function pfModal(){
   <label for="pew">事由</label><input id="pew" maxlength="80" value="${esc(S.pe.why??l.why??'')}">
   <label>已上傳的證明（${cur.length}）</label>${cur.length?`<div class="pfs">${cur.map((p,i)=>`<span class="pft">${okThumb(p.t)?`<img src="${p.t}" alt="證明 ${i+1}">`:'證明'}<button type="button" class="pfx" data-pedel="${esc(p.id)}" aria-label="刪除這張">×</button></span>`).join('')}</div>`:'<p class="hint" style="margin:0">還沒有證明</p>'}
   <label>新增證明</label>${pfThumbs(S.pe.add,'rmpe')}${cur.length+S.pe.add.length<6?pfPick('edit'):'<p class="hint">每筆最多 6 張</p>'}
-  <div class="acts" style="margin-top:16px"><button class="btn" type="button" data-pesave ${S.busy?'disabled':''}>${S.busy?'上傳中…':'儲存'}</button><button class="btn ghost" type="button" data-peclose>取消</button></div></div></div>`}
+  ${S.err2?`<div class="warn">${esc(S.err2)}</div>`:''}<div class="acts" style="margin-top:16px"><button class="btn" type="button" data-pesave ${S.busy?'disabled':''}>${S.busy?'上傳中…':'儲存'}</button><button class="btn ghost" type="button" data-peclose>取消</button></div></div></div>`}
  return ''}
 const NEEDPF=['普通傷病假','公傷病假','婚假','喪假(父母/配偶)','喪假(祖父母/子女/配偶父母)','喪假(曾祖父母/兄弟姊妹/配偶祖父母)','產假','產檢假','陪產檢及陪產假','公假'];
 const okThumb=t=>/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(t||''));
@@ -487,7 +488,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  else if(t.dataset.pv){S.pv={fid:t.dataset.pv,lid:t.dataset.lid};render();const k=S.pv;api('getProof',{fid:k.fid}).then(j=>{if(S.pv===k){k.full='data:'+(j.mime||'image/jpeg')+';base64,'+j.data;render()}}).catch(e=>{if(S.pv===k){k.err=errText(e);render()}})}
  else if(t.hasAttribute('data-pvclose')&&(t===e.target||t.matches('button'))){S.pv=null;render()}
  else if(t.dataset.pvdel&&!S.busy){const k=S.pv;armDelete(t,()=>act('delProof',{id:k.lid,fid:k.fid},'已刪除這張證明',()=>{S.pv=null}))}
- else if(t.dataset.edleave){S.pe={lid:t.dataset.edleave,add:[]};render()}
+ else if(t.dataset.edleave){S.pe={lid:t.dataset.edleave,add:[]};S.err2='';render()}
  else if(t.hasAttribute('data-peclose')){S.pe=null;render()}
  else if(t.dataset.pedel&&!S.busy){const k=S.pe;armDelete(t,()=>act('delProof',{id:k.lid,fid:t.dataset.pedel},'已刪除這張證明'))}
  else if(t.dataset.rmp!=null&&t.matches('[data-rmp]')){S.form.proofs.splice(+t.dataset.rmp,1);render()}
